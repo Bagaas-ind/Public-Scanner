@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
@@ -15,7 +14,7 @@ from rich.table import Table
 from public_scanner.models import Finding, ScanResult
 from public_scanner.reporting import write_reports
 from public_scanner.scanners.dns_scan import inspect_dns
-from public_scanner.scanners.email_scan import check_email_breaches
+from public_scanner.scanners.email_scan import build_email_report, hibp_lookup_url, normalize_email
 from public_scanner.scanners.http_scan import inspect_http
 from public_scanner.scanners.passive import discover_subdomains
 from public_scanner.scanners.tls_scan import inspect_tls
@@ -123,37 +122,44 @@ def scan(
 
 @app.command("email-check")
 def email_check(
-    email: Annotated[str, typer.Argument(help="Your own email address to check.")],
-    confirm_external_query: Annotated[bool, typer.Option("--confirm-external-query", help="Confirm the email will be sent to Have I Been Pwned.")] = False,
-    output: Annotated[Path, typer.Option(help="Directory for the JSON report.")] = Path("reports"),
+    email: Annotated[str, typer.Argument(help="Email milik sendiri yang ingin diperiksa.")],
+    open_browser: Annotated[bool, typer.Option("--open-browser/--no-browser", help="Buka halaman pemeriksaan resmi HIBP.")] = True,
+    output: Annotated[Path, typer.Option(help="Direktori laporan JSON.")] = Path("reports"),
 ) -> None:
-    """Check your own email against known public breach records via HIBP."""
-    api_key = os.getenv("HIBP_API_KEY", "")
+    """Buka pemeriksaan email gratis di HIBP dan simpan hasil yang Anda konfirmasi."""
+    import webbrowser
+
     try:
-        result = check_email_breaches(email, api_key, confirm_external_query=confirm_external_query)
-    except (ValueError, RuntimeError) as exc:
+        normalized = normalize_email(email)
+        lookup_url = hibp_lookup_url(normalized)
+    except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
-    except Exception as exc:
-        raise typer.BadParameter(f"Email lookup failed: {exc}") from exc
+
+    console.print(Panel.fit("[bold cyan]EMAIL EXPOSURE CHECK[/bold cyan]"))
+    console.print(f"Email: {build_email_report(normalized, False)['email']}")
+    console.print("[yellow]Pemeriksaan dilakukan di situs resmi Have I Been Pwned.[/yellow]")
+    console.print("[dim]Alamat email dikirim ke HIBP melalui browser. Public-Scanner tidak menerima atau menyimpan alamat lengkap.[/dim]")
+
+    if open_browser:
+        opened = webbrowser.open(lookup_url)
+        if not opened:
+            console.print(f"[yellow]Browser tidak terbuka otomatis. Buka: {lookup_url}[/yellow]")
+    else:
+        console.print(f"Halaman pemeriksaan: {lookup_url}")
+
+    console.print("Selesaikan pemeriksaan pada halaman HIBP yang terbuka.")
+    found = typer.confirm("Apakah HIBP menampilkan satu atau lebih data breach?", default=False)
+    notes = typer.prompt("Catatan singkat (opsional)", default="", show_default=False)
+    result = build_email_report(normalized, found, notes)
 
     output.mkdir(parents=True, exist_ok=True)
-    digest = hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()[:12]
+    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:12]
     report_path = output / f"email_{digest}.json"
     report_path.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
-    console.print(Panel.fit("[bold cyan]EMAIL EXPOSURE CHECK[/bold cyan]"))
-    console.print(f"Email: {result['email']}")
-    if result["breached"]:
-        console.print(f"[bold red]Found in {result['breach_count']} breach record(s).[/bold red]")
-        table = Table("Breach", "Domain", "Breach date", "Exposed data")
-        for breach in result["breaches"]:
-            table.add_row(
-                str(breach["title"] or breach["name"] or "Unknown"),
-                str(breach["domain"] or "Unknown"),
-                str(breach["breach_date"] or "Unknown"),
-                ", ".join(breach["data_classes"]) or "Not specified",
-            )
-        console.print(table)
+
+    if found:
+        console.print("[bold red]Email ditandai muncul dalam data breach menurut hasil browser HIBP.[/bold red]")
     else:
-        console.print("[green]No publicly disclosable breach records were returned.[/green]")
-    console.print("[dim]Source: Have I Been Pwned[/dim]")
+        console.print("[green]Anda mengonfirmasi tidak ada hasil breach yang ditampilkan.[/green]")
+    console.print("[dim]Catatan: hasil dicatat berdasarkan konfirmasi pengguna, bukan dibaca otomatis oleh CLI.[/dim]")
     console.print(f"[green]JSON:[/green] {report_path}")
