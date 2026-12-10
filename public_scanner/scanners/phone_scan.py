@@ -4,8 +4,8 @@ import re
 
 def normalize_phone(phone: str, default_country: str = "ID") -> str:
     """Normalize common Indonesian phone formats to E.164-style +62."""
-    value = re.sub(r"[\\s().-]", "", phone.strip())
-    if not re.fullmatch(r"\\+?\\d{8,15}", value):
+    value = re.sub(r"[\s().-]", "", phone.strip())
+    if not re.fullmatch(r"\+?\d{8,15}", value):
         raise ValueError("Nomor tidak valid. Gunakan format 08..., 62..., atau +62....")
     if default_country == "ID":
         if value.startswith("08"):
