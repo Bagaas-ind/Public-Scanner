@@ -1,14 +1,11 @@
-"""Consent-based phone breach exposure checks."""
-
+"""Consent-based phone exposure checks; no reliable free exact-match source is integrated."""
 import re
-
-from public_scanner.scanners.breach_intel import lookup_breaches
 
 
 def normalize_phone(phone: str, default_country: str = "ID") -> str:
     """Normalize common Indonesian phone formats to E.164-style +62."""
-    value = re.sub(r"[\s().-]", "", phone.strip())
-    if not re.fullmatch(r"\+?\d{8,15}", value):
+    value = re.sub(r"[\\s().-]", "", phone.strip())
+    if not re.fullmatch(r"\\+?\\d{8,15}", value):
         raise ValueError("Nomor tidak valid. Gunakan format 08..., 62..., atau +62....")
     if default_country == "ID":
         if value.startswith("08"):
@@ -32,14 +29,15 @@ def mask_phone(phone: str) -> str:
     return normalized[:5] + ("*" * max(3, len(normalized) - 8)) + normalized[-3:]
 
 
-def check_phone_breaches(phone: str, api_key: str | None = None) -> dict:
-    """Check only breach records indexed by HIBP; coverage for phone numbers is limited."""
+def check_phone_breaches(phone: str) -> dict:
+    """Report unsupported honestly; never invent phone matches or scrape private data."""
     normalized = normalize_phone(phone)
-    result = lookup_breaches(normalized, api_key)
-    result["phone"] = mask_phone(normalized)
-    result["lookup_type"] = "phone_number"
-    result["coverage_note"] = (
-        "HIBP states that only a small number of historical breaches contain searchable phone "
-        "numbers; most newly loaded breaches do not include phone-number search data."
-    )
-    return result
+    return {
+        "status": "unsupported",
+        "source": "No supported free phone-number breach lookup",
+        "message": "Pencarian breach berdasarkan nomor HP belum tersedia. Sumber gratis yang terintegrasi hanya mendukung pencarian email; nomor ini tidak dikirim ke layanan pihak ketiga.",
+        "breaches": [],
+        "phone": mask_phone(normalized),
+        "lookup_type": "phone_number",
+        "coverage_note": "Nomor HP sebagai kategori data dalam sebuah insiden bukan bukti bahwa nomor Anda ikut bocor.",
+    }
