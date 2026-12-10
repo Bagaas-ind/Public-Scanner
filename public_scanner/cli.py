@@ -1,6 +1,9 @@
 """Command-line interface."""
 
 from datetime import UTC, datetime
+import hashlib
+import json
+import os
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -12,6 +15,7 @@ from rich.table import Table
 from public_scanner.models import Finding, ScanResult
 from public_scanner.reporting import write_reports
 from public_scanner.scanners.dns_scan import inspect_dns
+from public_scanner.scanners.email_scan import check_email_breaches
 from public_scanner.scanners.http_scan import inspect_http
 from public_scanner.scanners.passive import discover_subdomains
 from public_scanner.scanners.tls_scan import inspect_tls
@@ -115,3 +119,36 @@ def scan(
     console.print(summary)
     console.print(f"[green]JSON:[/green] {json_path}")
     console.print(f"[green]HTML:[/green] {html_path}")
+
+
+@app.command("email-check")
+def email_check(
+    email: Annotated[str, typer.Argument(help="Your own email address to check.")],
+    confirm_external_query: Annotated[bool, typer.Option("--confirm-external-query", help="Confirm the email will be sent to Have I Been Pwned.")] = False,
+    output: Annotated[Path, typer.Option(help="Directory for the JSON report.")] = Path("reports"),
+) -> None:
+    """Check your own email against known public breach records via HIBP."""
+    api_key = os.getenv("HIBP_API_KEY", "")
+    try:
+        result = check_email_breaches(email, api_key, confirm_external_query=confirm_external_query)
+    except (ValueError, RuntimeError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    except Exception as exc:
+        raise typer.BadParameter(f"Email lookup failed: {exc}") from exc
+
+    output.mkdir(parents=True, exist_ok=True)
+    digest = hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()[:12]
+    report_path = output / f"email_{digest}.json"
+    report_path.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    console.print(Panel.fit("[bold cyan]EMAIL EXPOSURE CHECK[/bold cyan]"))
+    console.print(f"Email: {result['email']}")
+    if result["breached"]:
+        console.print(f"[bold red]Found in {result['breach_count']} breach record(s).[/bold red]")
+        table = Table("Breach", "Domain", "Breach date", "Exposed data")
+        for breach in result["breaches"]:
+            table.add_row(str(breach["title"] or breach["name"] or "Unknown"), str(breach["domain"] or "Unknown"), str(breach["breach_date"] or "Unknown"), ", ".join(breach["data_classes"]) or "Not specified")
+        console.print(table)
+    else:
+        console.print("[green]No publicly disclosable breach records were returned.[/green]")
+    console.print("[dim]Source: Have I Been Pwned[/dim]")
+    console.print(f"[green]JSON:[/green] {report_path}")
