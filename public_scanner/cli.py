@@ -209,7 +209,9 @@ def email_check(
         for index in range(total):
             console.print(f"[bold]Detail breach {index + 1}/{total}[/bold]")
             platform = typer.prompt("Nama platform/situs", default="Tidak diketahui")
-            breach_date = typer.prompt("Tanggal/tahun breach (jika terlihat)", default="Tidak diketahui")
+            breach_date = typer.prompt(
+                "Tanggal/tahun breach (jika terlihat)", default="Tidak diketahui"
+            )
             data_types = typer.prompt(
                 "Jenis data yang terekspos (pisahkan koma; contoh Email, Password)",
                 default="Tidak diketahui",
@@ -218,7 +220,9 @@ def email_check(
                 {
                     "platform": platform.strip(),
                     "date": breach_date.strip(),
-                    "exposed_data": [item.strip() for item in data_types.split(",") if item.strip()],
+                    "exposed_data": [
+                        item.strip() for item in data_types.split(",") if item.strip()
+                    ],
                 }
             )
     notes = typer.prompt("Catatan tambahan (opsional)", default="", show_default=False)
@@ -242,6 +246,11 @@ def email_check(
         "[dim]Hasil berdasarkan konfirmasi visual. CLI tidak membaca halaman HIBP "
         "dan tidak memeriksa inbox atau akun email.[/dim]"
     )
+    if platforms:
+        table = Table("Public site/platform observed")
+        for platform in platforms:
+            table.add_row(platform)
+        console.print(table)
     console.print(f"[green]JSON:[/green] {report_path}")
 
 
