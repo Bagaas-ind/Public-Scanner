@@ -1,7 +1,8 @@
-"""Consent-based public phone-number footprint check."""
+"""Consent-based phone breach exposure checks."""
 
 import re
-from urllib.parse import quote_plus
+
+from public_scanner.scanners.breach_intel import lookup_breaches
 
 
 def normalize_phone(phone: str, default_country: str = "ID") -> str:
@@ -31,37 +32,14 @@ def mask_phone(phone: str) -> str:
     return normalized[:5] + ("*" * max(3, len(normalized) - 8)) + normalized[-3:]
 
 
-def public_search_urls(phone: str) -> dict[str, str]:
-    """Create exact-match public web searches; these send the number to search engines."""
+def check_phone_breaches(phone: str, api_key: str | None = None) -> dict:
+    """Check only breach records indexed by HIBP; coverage for phone numbers is limited."""
     normalized = normalize_phone(phone)
-    local_format = "0" + normalized[3:] if normalized.startswith("+62") else normalized
-    query = quote_plus(f'"{normalized}" OR "{local_format}"')
-    return {
-        "google": f"https://www.google.com/search?q={query}",
-        "bing": f"https://www.bing.com/search?q={query}",
-    }
-
-
-def build_phone_report(
-    phone: str, found: bool | None, platforms: list[str], notes: str = ""
-) -> dict:
-    if found is True:
-        status = "public_mentions_found"
-    elif found is False:
-        status = "no_public_mentions_confirmed"
-    else:
-        status = "inconclusive"
-    return {
-        "phone": mask_phone(phone),
-        "country_hint": "ID",
-        "status": status,
-        "public_mentions_found": found,
-        "platforms_or_sites_observed": [item.strip() for item in platforms if item.strip()],
-        "notes": notes.strip(),
-        "sources": ["Google Search", "Bing Search"],
-        "automated": False,
-        "limitations": (
-            "Search results are user-reviewed public web mentions only. "
-            "This does not identify private account registrations or confirm a data breach."
-        ),
-    }
+    result = lookup_breaches(normalized, api_key)
+    result["phone"] = mask_phone(normalized)
+    result["lookup_type"] = "phone_number"
+    result["coverage_note"] = (
+        "HIBP states that only a small number of historical breaches contain searchable phone "
+        "numbers; most newly loaded breaches do not include phone-number search data."
+    )
+    return result
