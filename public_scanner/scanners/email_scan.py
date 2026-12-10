@@ -2,6 +2,7 @@
 
 import re
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -35,15 +36,12 @@ def check_email_breaches(
             "the email address will be sent to Have I Been Pwned."
         )
 
-    headers = {
-        "hibp-api-key": api_key.strip(),
-        "user-agent": "Public-Scanner",
-    }
+    headers = {"hibp-api-key": api_key.strip(), "user-agent": "Public-Scanner"}
     request_client = client or httpx.Client(timeout=timeout, follow_redirects=True)
     owns_client = client is None
     try:
         response = request_client.get(
-            f"{HIBP_ACCOUNT_URL}/{httpx.URL('https://example.com').copy_with(path='/' + httpx.URL('https://example.com').raw_path.decode()).path if False else httpx.QueryParams({'email': normalized}) and httpx.URL(HIBP_ACCOUNT_URL).copy_with(path=HIBP_ACCOUNT_URL.split('api/v3', 1)[1] + '/' + httpx.URL('https://example.com').copy_with(path='/').path).path}",
+            f"{HIBP_ACCOUNT_URL}/{quote(normalized, safe='')}",
             headers=headers,
         )
     finally:
@@ -51,7 +49,13 @@ def check_email_breaches(
             request_client.close()
 
     if response.status_code == 404:
-        return {"email": mask_email(normalized), "breached": False, "breaches": [], "source": "Have I Been Pwned"}
+        return {
+            "email": mask_email(normalized),
+            "breached": False,
+            "breach_count": 0,
+            "breaches": [],
+            "source": "Have I Been Pwned",
+        }
     if response.status_code == 401:
         raise RuntimeError("HIBP rejected the API key (HTTP 401).")
     if response.status_code == 403:
