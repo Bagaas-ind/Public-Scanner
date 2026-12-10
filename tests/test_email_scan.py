@@ -1,7 +1,7 @@
 import pytest
 
 from public_scanner.scanners.email_scan import (
-    build_email_report,
+    check_email_breaches,
     hibp_lookup_url,
     mask_email,
     normalize_email,
@@ -27,16 +27,20 @@ def test_builds_encoded_hibp_browser_url():
     )
 
 
-def test_report_does_not_store_full_email():
-    report = build_email_report("person@example.com", True, "Example breach")
-    assert report["email"] == "p****@example.com"
-    assert report["breached"] is True
-    assert report["automated"] is False
-    assert "person@example.com" not in str(report)
+def test_email_check_uses_structured_breach_source(monkeypatch):
+    from public_scanner.scanners import email_scan
 
+    def fake_lookup(account, api_key=None):
+        assert account == "person@example.com"
+        return {
+            "status": "breaches_found",
+            "source": "Have I Been Pwned",
+            "breaches": [{"platform": "Example", "exposed_data": ["Email"]}],
+        }
 
-def test_unknown_email_result_is_not_reported_as_clean():
-    report = build_email_report("person@example.com", None)
-    assert report["status"] == "inconclusive"
-    assert report["checked"] is False
-    assert report["breached"] is None
+    monkeypatch.setattr(email_scan, "lookup_breaches", fake_lookup)
+    result = check_email_breaches("Person@Example.com")
+    assert result["email"] == "p****@example.com"
+    assert result["status"] == "breaches_found"
+    assert result["breaches"][0]["platform"] == "Example"
+    assert "person@example.com" not in str(result)
