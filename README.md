@@ -6,83 +6,56 @@ Public Scanner menggabungkan pengumpulan informasi pasif dengan pemeriksaan akti
 
 ## Fitur
 
-- **Domain reconnaissance** — normalisasi target, resolusi DNS (A, AAAA, MX, NS, TXT).
-- **Subdomain discovery pasif** — mengambil nama host dari Certificate Transparency melalui crt.sh.
-- **HTTP inspection** — status, redirect, server header, dan security headers.
-- **TLS inspection** — masa berlaku sertifikat dan identitas sertifikat.
-- **Email exposure check** — membuka pemeriksaan browser resmi Have I Been Pwned tanpa API key; hasil dicatat lokal berdasarkan konfirmasi pengguna.
-- **Scope guard** — active checks hanya berjalan setelah target dimasukkan ke allowlist.
-- **Reports** — hasil JSON dan HTML, dengan timestamp dan ringkasan temuan.
-- **Responsible scanning** — concurrency dan timeout dibatasi; tidak ada exploit atau brute force.
+- **Expanded DNS reconnaissance** — A, AAAA, MX, NS, TXT, CAA, SOA, dan DMARC.
+- **Email/domain posture** — indikator keberadaan SPF, DMARC, CAA, dan MX; bukan audit konfigurasi penuh.
+- **Subdomain discovery pasif** — hostname dari Certificate Transparency melalui crt.sh; apex domain tidak dihitung sebagai subdomain.
+- **HTTP inspection** — status, redirect, server header, dan security headers (active/deep, wajib scope).
+- **TLS inspection** — masa berlaku dan identitas sertifikat (active/deep, wajib scope).
+- **Email exposure check** — pemeriksaan browser resmi Have I Been Pwned tanpa API key; hasil dicatat berdasarkan konfirmasi pengguna.
+- **Scope guard** — active checks hanya berjalan setelah target dimasukkan ke allowlist lokal.
+- **Reports** — laporan JSON dan HTML.
 
-## Persyaratan
+## Instalasi Windows (CMD)
 
-- Python 3.10+
-- Koneksi internet untuk pemeriksaan domain
-- Izin eksplisit untuk setiap target active scan
-
-## Instalasi
-
-```bash
+```cmd
 python -m venv .venv
-# Windows PowerShell
-.venv\Scripts\Activate.ps1
-# Linux/macOS
-source .venv/bin/activate
-
+.venv\Scripts\activate.bat
 python -m pip install -e ".[dev]"
 ```
 
 ## Penggunaan
 
-Lihat perintah yang tersedia:
-
-```bash
+```cmd
 public-scanner --help
+public-scanner scan example.com --mode passive
 ```
 
-Pemindaian pasif (menggunakan sumber publik dan DNS):
+Active/deep hanya untuk domain milik sendiri atau yang secara eksplisit diizinkan:
 
-```bash
-public-scanner scan example.com --mode passive --output reports
-```
-
-Active inspection memerlukan deklarasi izin melalui allowlist:
-
-```bash
+```cmd
 public-scanner scope add example.com --reason "Domain milik saya"
-public-scanner scan example.com --mode active --output reports
+public-scanner scan example.com --mode deep
 ```
 
-Mode deep menggabungkan discovery pasif dan pemeriksaan HTTP/TLS terbatas. Mode ini juga memerlukan allowlist:
+Pemeriksaan email milik sendiri tanpa API key:
 
-```bash
-public-scanner scan example.com --mode deep --output reports
+```cmd
+public-scanner email-check you@example.com
 ```
 
-Pemeriksaan email milik sendiri (tanpa API key):
+CLI membuka halaman HIBP di browser. Pengguna mengonfirmasi hasil; CLI tidak membaca hasil halaman secara otomatis.
 
-    public-scanner email-check you@example.com
+## Batasan dan penggunaan bertanggung jawab
 
-CLI akan membuka halaman hasil pemeriksaan resmi HIBP di browser. Alamat email dikirim langsung ke situs HIBP melalui browser, bukan ke server Public-Scanner. Setelah membaca hasilnya, konfirmasikan status di terminal agar ringkasan tersimpan sebagai JSON lokal. CLI tidak mengambil atau membaca hasil halaman secara otomatis. Gunakan `--no-browser` jika ingin membuka tautannya sendiri. Tool ini tidak membaca password, inbox, Google Photos, atau akun privat.
-
-> Gunakan domain contoh atau aset yang Anda kendalikan untuk belajar. Jangan memindai sistem pihak lain tanpa izin tertulis. Allowlist adalah pengaman lokal, bukan pengganti otorisasi.
-
-## Output
-
-Setiap pemindaian menghasilkan file JSON dan HTML di direktori output. Laporan mencatat waktu pemindaian, target, modul yang berjalan, hasil, serta keterbatasan pemeriksaan. Data yang tidak berhasil diverifikasi ditandai sebagai unknown, bukan dianggap aman.
-
-## Batasan
-
-- Subdomain dari Certificate Transparency bukan daftar lengkap dan dapat berisi hostname lama.
-- DNS dan HTTP dapat menghasilkan hasil berbeda karena CDN, load balancer, geolokasi, atau konfigurasi jaringan.
-- Pemeriksaan security headers bersifat indikatif, bukan audit penetrasi.
-- Tidak ada kemampuan untuk melihat akun privat, mengambil kredensial, atau memulihkan data yang dihapus.
-- Hasil scan bukan bukti bahwa sebuah sistem bebas dari kerentanan.
+- Passive scan menggunakan DNS publik dan Certificate Transparency; hasilnya bukan inventaris lengkap.
+- Tidak ada exploit, brute force, bypass, credential testing, fuzzing agresif, atau denial-of-service.
+- Allowlist adalah pengaman lokal, bukan bukti izin. Dapatkan izin eksplisit sebelum active/deep scan.
+- Indikator SPF/DMARC/CAA hanya memeriksa keberadaan record, bukan validitas atau efektivitas kebijakan.
+- Hasil scan bukan bukti bahwa sistem bebas dari kerentanan.
 
 ## Pengembangan
 
-```bash
+```cmd
 pytest
 ruff check .
 ruff format --check .
