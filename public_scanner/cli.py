@@ -14,15 +14,23 @@ from rich.table import Table
 from public_scanner.models import Finding, ScanResult
 from public_scanner.reporting import write_reports
 from public_scanner.scanners.dns_scan import inspect_dns
-from public_scanner.scanners.email_scan import build_email_report, hibp_lookup_url, normalize_email
+from public_scanner.scanners.email_scan import (
+    build_email_report,
+    hibp_lookup_url,
+    normalize_email,
+)
 from public_scanner.scanners.http_scan import inspect_http
 from public_scanner.scanners.passive import discover_subdomains
 from public_scanner.scanners.tls_scan import inspect_tls
 from public_scanner.scope import add_scope, is_in_scope
 from public_scanner.utils import normalize_domain
 
-app = typer.Typer(no_args_is_help=True, help="Public information reconnaissance and asset inspection.")
-scope_app = typer.Typer(help="Manage locally authorized targets for active inspection.")
+app = typer.Typer(
+    no_args_is_help=True, help="Public information reconnaissance and asset inspection."
+)
+scope_app = typer.Typer(
+    help="Manage locally authorized targets for active inspection."
+)
 app.add_typer(scope_app, name="scope")
 console = Console()
 
@@ -123,7 +131,12 @@ def scan(
 @app.command("email-check")
 def email_check(
     email: Annotated[str, typer.Argument(help="Email milik sendiri yang ingin diperiksa.")],
-    open_browser: Annotated[bool, typer.Option("--open-browser/--no-browser", help="Buka halaman pemeriksaan resmi HIBP.")] = True,
+    open_browser: Annotated[
+        bool,
+        typer.Option(
+            "--open-browser/--no-browser", help="Buka halaman pemeriksaan resmi HIBP."
+        ),
+    ] = True,
     output: Annotated[Path, typer.Option(help="Direktori laporan JSON.")] = Path("reports"),
 ) -> None:
     """Buka pemeriksaan email gratis di HIBP dan simpan hasil yang Anda konfirmasi."""
@@ -138,7 +151,10 @@ def email_check(
     console.print(Panel.fit("[bold cyan]EMAIL EXPOSURE CHECK[/bold cyan]"))
     console.print(f"Email: {build_email_report(normalized, False)['email']}")
     console.print("[yellow]Pemeriksaan dilakukan di situs resmi Have I Been Pwned.[/yellow]")
-    console.print("[dim]Alamat email dikirim ke HIBP melalui browser. Public-Scanner tidak menerima atau menyimpan alamat lengkap.[/dim]")
+    console.print(
+        "[dim]Alamat email dikirim ke HIBP melalui browser. "
+        "Public-Scanner tidak menerima atau menyimpan alamat lengkap.[/dim]"
+    )
 
     if open_browser:
         opened = webbrowser.open(lookup_url)
