@@ -1,10 +1,9 @@
 import pytest
 
 from public_scanner.scanners.phone_scan import (
-    build_phone_report,
+    check_phone_breaches,
     mask_phone,
     normalize_phone,
-    public_search_urls,
 )
 
 
@@ -30,16 +29,16 @@ def test_masks_phone():
     assert "081234567890" not in mask_phone("081234567890")
 
 
-def test_search_urls_are_exact_match_queries():
-    urls = public_search_urls("081234567890")
-    assert "google.com/search" in urls["google"]
-    assert "%2B6281234567890" in urls["google"]
-    assert "bing.com/search" in urls["bing"]
+def test_phone_check_uses_breach_source_not_search_engines(monkeypatch):
+    from public_scanner.scanners import phone_scan
 
+    def fake_lookup(account, api_key=None):
+        assert account == "+6281234567890"
+        return {"status": "no_public_results", "source": "Have I Been Pwned", "breaches": []}
 
-def test_phone_report_masks_number_and_records_user_observed_sites():
-    report = build_phone_report("081234567890", True, ["Example forum"])
-    assert report["public_mentions_found"] is True
-    assert report["platforms_or_sites_observed"] == ["Example forum"]
-    assert "081234567890" not in str(report)
-    assert report["automated"] is False
+    monkeypatch.setattr(phone_scan, "lookup_breaches", fake_lookup)
+    result = check_phone_breaches("081234567890")
+    assert result["lookup_type"] == "phone_number"
+    assert result["source"] == "Have I Been Pwned"
+    assert "Google" not in str(result)
+    assert "phone" in result
