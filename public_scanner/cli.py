@@ -93,9 +93,20 @@ def scan(
         try:
             with console.status("Discovering public certificate records..."):
                 result.modules.append("certificate_transparency")
-                result.data["subdomains"] = discover_subdomains(domain)
+                discovery = discover_subdomains(domain)
+                result.data["subdomains"] = discovery
+                result.errors.extend(
+                    f"Certificate Transparency ({error})" for error in discovery["errors"]
+                )
+                if discovery["complete"]:
+                    console.print("[green]Passive discovery sources completed.[/green]")
+                else:
+                    console.print(
+                        "[yellow]Passive discovery partially completed; "
+                        "some providers were unavailable.[/yellow]"
+                    )
         except Exception as exc:
-            result.errors.append(f"Certificate Transparency: {exc}")
+            result.errors.append(f"Certificate Transparency: {type(exc).__name__}: {exc}")
 
     if mode in ("active", "deep"):
         try:
@@ -120,7 +131,14 @@ def scan(
     json_path, html_path = write_reports(result.to_dict(), output)
     summary = Table("Item", "Result")
     summary.add_row("Modules", str(len(result.modules)))
-    summary.add_row("Subdomains", str(len(result.data.get("subdomains", []))))
+    subdomain_data = result.data.get("subdomains", {})
+    summary.add_row("Subdomains", str(len(subdomain_data.get("hosts", []))))
+    if subdomain_data:
+        summary.add_row(
+            "CT providers",
+            f"{sum(value == 'completed' for value in subdomain_data['providers'].values())}/"
+            f"{len(subdomain_data['providers'])} completed",
+        )
     summary.add_row("Findings", str(len(result.findings)))
     summary.add_row("Errors", str(len(result.errors)))
     console.print(summary)
@@ -164,7 +182,17 @@ def email_check(
         console.print(f"Halaman pemeriksaan: {lookup_url}")
 
     console.print("Selesaikan pemeriksaan pada halaman HIBP yang terbuka.")
-    found = typer.confirm("Apakah HIBP menampilkan satu atau lebih data breach?", default=False)
+    console.print(
+        "[bold]Pilih hasil yang benar-benar kamu lihat di HIBP:[/bold]\n"
+        "  found       = satu atau lebih breach ditampilkan\n"
+        "  not_found   = HIBP menyatakan tidak ada breach\n"
+        "  unknown     = belum bisa memastikan / halaman gagal dibuka"
+    )
+    status = typer.prompt("Hasil", default="unknown").strip().lower()
+    while status not in {"found", "not_found", "unknown"}:
+        console.print("[red]Masukkan found, not_found, atau unknown.[/red]")
+        status = typer.prompt("Hasil", default="unknown").strip().lower()
+    found = True if status == "found" else False if status == "not_found" else None
     notes = typer.prompt("Catatan singkat (opsional)", default="", show_default=False)
     result = build_email_report(normalized, found, notes)
 
@@ -173,9 +201,18 @@ def email_check(
     report_path = output / f"email_{digest}.json"
     report_path.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    if found:
-        console.print("[bold red]Email ditandai muncul dalam data breach menurut hasil browser HIBP.[/bold red]")
+    if found is True:
+        console.print("[bold red]HIBP menampilkan satu atau lebih breach.[/bold red]")
+    elif found is False:
+        console.print("[green]HIBP menyatakan tidak ada breach yang ditemukan.[/green]")
     else:
-        console.print("[green]Anda mengonfirmasi tidak ada hasil breach yang ditampilkan.[/green]")
-    console.print("[dim]Catatan: hasil dicatat berdasarkan konfirmasi pengguna, bukan dibaca otomatis oleh CLI.[/dim]")
+        console.print("[yellow]Hasil belum dapat dipastikan; laporan ditandai inconclusive.[/yellow]")
+    console.print(
+        "[dim]Hasil berdasarkan konfirmasi visual. CLI tidak membaca halaman HIBP "
+        "dan tidak memeriksa inbox atau akun email.[/dim]"
+    )
     console.print(f"[green]JSON:[/green] {report_path}")
+
+
+# Alias yang lebih mudah diingat untuk pemeriksaan paparan email.
+app.command("email-scan")(email_check)
