@@ -10,6 +10,7 @@ Public Scanner menggabungkan pengumpulan informasi pasif dengan pemeriksaan akti
 - **Subdomain discovery pasif** — mengambil nama host dari Certificate Transparency melalui crt.sh.
 - **HTTP inspection** — status, redirect, server header, dan security headers.
 - **TLS inspection** — masa berlaku sertifikat dan identitas sertifikat.
+- **Email exposure check** — memeriksa email milik sendiri pada catatan kebocoran publik melalui Have I Been Pwned (memerlukan API key).
 - **Scope guard** — active checks hanya berjalan setelah target dimasukkan ke allowlist.
 - **Reports** — hasil JSON dan HTML, dengan timestamp dan ringkasan temuan.
 - **Responsible scanning** — concurrency dan timeout dibatasi; tidak ada exploit atau brute force.
@@ -58,6 +59,15 @@ Mode deep menggabungkan discovery pasif dan pemeriksaan HTTP/TLS terbatas. Mode 
 ```bash
 public-scanner scan example.com --mode deep --output reports
 ```
+
+Pemeriksaan email milik sendiri (memerlukan API key HIBP dan konfirmasi eksplisit):
+
+PowerShell:
+
+    $env:HIBP_API_KEY="your-hibp-api-key"
+    public-scanner email-check you@example.com --confirm-external-query
+
+Email dikirim ke Have I Been Pwned setelah flag konfirmasi diberikan; laporan lokal hanya menyimpan alamat yang sudah dimasking. Account search HIBP memerlukan API key dan akses langganan yang sesuai. Tool ini tidak membaca password, inbox, Google Photos, atau akun privat.
 
 > Gunakan domain contoh atau aset yang Anda kendalikan untuk belajar. Jangan memindai sistem pihak lain tanpa izin tertulis. Allowlist adalah pengaman lokal, bukan pengganti otorisasi.
 
