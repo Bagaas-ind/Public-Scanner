@@ -4,9 +4,9 @@ import httpx
 
 
 def discover_subdomains(domain: str, timeout: float = 10.0) -> list[str]:
-    url = "https://crt.sh/"
+    """Return unique in-scope hostnames, excluding the apex domain itself."""
     response = httpx.get(
-        url,
+        "https://crt.sh/",
         params={"q": f"%.{domain}", "output": "json"},
         timeout=timeout,
         follow_redirects=True,
@@ -18,6 +18,6 @@ def discover_subdomains(domain: str, timeout: float = 10.0) -> list[str]:
         name_value = str(item.get("name_value", ""))
         for candidate in name_value.splitlines():
             host = candidate.strip().lower().lstrip("*.")
-            if host == domain or host.endswith(f".{domain}"):
+            if host.endswith(f".{domain}") and host != domain:
                 hosts.add(host)
     return sorted(hosts)
