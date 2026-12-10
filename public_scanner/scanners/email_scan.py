@@ -3,7 +3,7 @@ import re
 from urllib.parse import quote
 from public_scanner.scanners.breach_intel import lookup_breaches
 
-EMAIL_PATTERN = re.compile(r"^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 
 def normalize_email(email: str) -> str:
