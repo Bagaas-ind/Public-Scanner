@@ -38,18 +38,19 @@ public-scanner scope add example.com --reason "Domain milik saya"
 public-scanner scan example.com --mode deep
 ```
 
-Pemeriksaan email milik sendiri tanpa API key:
+Pemeriksaan exposure email dan nomor HP milik sendiri:
 
 ```cmd
-public-scanner email-check you@example.com
-# Alias alternatif:
+set HIBP_API_KEY=API_KEY_HIBP_KAMU
 public-scanner email-scan you@example.com
 public-scanner phone-scan 081234567890
 ```
 
-CLI membuka halaman HIBP di browser. Pilih `found`, `not_found`, atau `unknown`. Jika ditemukan, masukkan nama platform, tanggal breach, dan jenis data yang ditampilkan HIBP. CLI tidak membaca halaman otomatis atau mengakses inbox/akun privat. Alamat lengkap tidak disimpan di laporan lokal; alamat dikirim ke HIBP saat halaman dibuka.
+Kedua perintah memakai endpoint breach HIBP dan menampilkan nama platform, tanggal breach, serta kategori data yang terekspos jika sumber mengembalikannya. API HIBP untuk pencarian akun memerlukan subscription API key. Simpan key sebagai environment variable `HIBP_API_KEY`; jangan commit key ke repository. Tanpa key, scanner menampilkan `source_unavailable`, bukan berpura-pura telah memeriksa atau menyatakan akun aman.
 
-Perintah `phone-scan` membuka pencarian nomor yang kamu miliki di Google dan Bing. Setelah memeriksa hasil, catat situs/platform yang benar-benar terlihat. Nomor dikirim ke mesin pencari dan hanya disimpan tersamarkan di laporan. Fitur ini mencari penyebutan publik; **tidak dapat mengetahui semua platform tempat nomor terdaftar**, memeriksa akun privat, atau membuktikan nomor ada di database breach.
+Phone lookup didukung API HIBP, tetapi cakupannya sangat terbatas: HIBP menyatakan hanya sejumlah kecil breach historis yang memiliki data nomor telepon yang dapat dicari. Sebagian besar breach baru tidak memuat atribut ini. Karena itu, hasil kosong bukan bukti bahwa nomor tidak pernah bocor.
+
+Scanner tidak lagi membuka Google/Bing dan tidak mencoba menebak akun privat atau seluruh platform tempat email/nomor pernah didaftarkan. Laporan hanya menyimpan email/nomor dalam bentuk tersamarkan. Gunakan hanya identitas milik sendiri atau dengan persetujuan pemilik.
 
 ## Batasan dan penggunaan bertanggung jawab
 
