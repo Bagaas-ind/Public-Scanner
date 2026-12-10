@@ -52,3 +52,16 @@ def test_inspect_dns_records_missing_controls(monkeypatch):
         "caa_present": False,
         "mx_present": False,
     }
+
+
+def test_dns_posture_does_not_count_lookup_errors_as_records(monkeypatch):
+    def fake_resolve(name, record_type, lifetime):
+        if record_type == "CAA":
+            raise TimeoutError("DNS query timed out")
+        raise dns_scan.dns.resolver.NoAnswer
+
+    monkeypatch.setattr(dns_scan.dns.resolver, "resolve", fake_resolve)
+    result = dns_scan.inspect_dns("example.com")
+
+    assert result["CAA"][0].startswith("ERROR:")
+    assert result["posture"]["caa_present"] is False
