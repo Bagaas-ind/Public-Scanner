@@ -206,7 +206,9 @@ def email_check(
     elif found is False:
         console.print("[green]HIBP menyatakan tidak ada breach yang ditemukan.[/green]")
     else:
-        console.print("[yellow]Hasil belum dapat dipastikan; laporan ditandai inconclusive.[/yellow]")
+        console.print(
+            "[yellow]Hasil belum dapat dipastikan; laporan ditandai inconclusive.[/yellow]"
+        )
     console.print(
         "[dim]Hasil berdasarkan konfirmasi visual. CLI tidak membaca halaman HIBP "
         "dan tidak memeriksa inbox atau akun email.[/dim]"
