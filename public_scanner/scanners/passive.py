@@ -1,23 +1,107 @@
-"""Passive subdomain discovery using Certificate Transparency."""
+"""Resilient passive subdomain discovery from public certificate datasets."""
+
+import time
 
 import httpx
 
+USER_AGENT = "Public-Scanner/Research (+https://github.com/Bagaas-ind/Public-Scanner)"
 
-def discover_subdomains(domain: str, timeout: float = 10.0) -> list[str]:
-    """Return unique in-scope hostnames, excluding the apex domain itself."""
-    response = httpx.get(
+
+def _request_json(url: str, params: dict, timeout: float, retries: int) -> list[dict]:
+    """Fetch JSON with bounded retries; raise the final error to the caller."""
+    last_error: Exception | None = None
+    limits = httpx.Limits(max_connections=2, max_keepalive_connections=1)
+    timeout_config = httpx.Timeout(timeout, connect=min(timeout, 5.0))
+    for attempt in range(retries + 1):
+        try:
+            response = httpx.get(
+                url,
+                params=params,
+                timeout=timeout_config,
+                follow_redirects=True,
+                headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+                limits=limits,
+            )
+            response.raise_for_status()
+            payload = response.json()
+            if not isinstance(payload, list):
+                raise ValueError("Provider returned an unexpected JSON format.")
+            return payload
+        except (httpx.HTTPError, ValueError) as exc:
+            last_error = exc
+            if attempt < retries:
+                time.sleep(min(0.5 * (2**attempt), 2.0))
+    assert last_error is not None
+    raise last_error
+
+
+def _crtsh_hosts(domain: str, timeout: float, retries: int) -> set[str]:
+    rows = _request_json(
         "https://crt.sh/",
-        params={"q": f"%.{domain}", "output": "json"},
-        timeout=timeout,
-        follow_redirects=True,
-        headers={"User-Agent": "Public-Scanner/Research"},
+        {"q": f"%.{domain}", "output": "json"},
+        timeout,
+        retries,
     )
-    response.raise_for_status()
     hosts: set[str] = set()
-    for item in response.json():
-        name_value = str(item.get("name_value", ""))
-        for candidate in name_value.splitlines():
-            host = candidate.strip().lower().lstrip("*.")
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        for candidate in str(item.get("name_value", "")).splitlines():
+            host = candidate.strip().lower().rstrip(".").lstrip("*.")
             if host.endswith(f".{domain}") and host != domain:
                 hosts.add(host)
-    return sorted(hosts)
+    return hosts
+
+
+def _certspotter_hosts(domain: str, timeout: float, retries: int) -> set[str]:
+    rows = _request_json(
+        "https://api.certspotter.com/v1/issuances",
+        {
+            "domain": domain,
+            "include_subdomains": "true",
+            "expand": "dns_names",
+            "match_wildcards": "true",
+        },
+        timeout,
+        retries,
+    )
+    hosts: set[str] = set()
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        names = item.get("dns_names", [])
+        if not isinstance(names, list):
+            continue
+        for candidate in names:
+            host = str(candidate).strip().lower().rstrip(".").lstrip("*.")
+            if host.endswith(f".{domain}") and host != domain:
+                hosts.add(host)
+    return hosts
+
+
+def discover_subdomains(
+    domain: str, timeout: float = 12.0, retries: int = 2
+) -> dict:
+    """Aggregate public CT results; one unavailable provider won't discard another."""
+    providers = {
+        "crt_sh": _crtsh_hosts,
+        "certspotter": _certspotter_hosts,
+    }
+    discovered: set[str] = set()
+    provider_status: dict[str, str] = {}
+    errors: list[str] = []
+
+    for name, provider in providers.items():
+        try:
+            discovered.update(provider(domain, timeout, retries))
+            provider_status[name] = "completed"
+        except Exception as exc:  # A provider outage must not stop other passive sources.
+            provider_status[name] = "failed"
+            errors.append(f"{name}: {type(exc).__name__}: {exc}")
+
+    return {
+        "hosts": sorted(discovered),
+        "providers": provider_status,
+        "errors": errors,
+        "complete": not errors,
+    }
