@@ -1,9 +1,9 @@
 """Command-line interface."""
 
-from datetime import UTC, datetime
 import hashlib
 import json
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -146,7 +146,12 @@ def email_check(
         console.print(f"[bold red]Found in {result['breach_count']} breach record(s).[/bold red]")
         table = Table("Breach", "Domain", "Breach date", "Exposed data")
         for breach in result["breaches"]:
-            table.add_row(str(breach["title"] or breach["name"] or "Unknown"), str(breach["domain"] or "Unknown"), str(breach["breach_date"] or "Unknown"), ", ".join(breach["data_classes"]) or "Not specified")
+            table.add_row(
+                str(breach["title"] or breach["name"] or "Unknown"),
+                str(breach["domain"] or "Unknown"),
+                str(breach["breach_date"] or "Unknown"),
+                ", ".join(breach["data_classes"]) or "Not specified",
+            )
         console.print(table)
     else:
         console.print("[green]No publicly disclosable breach records were returned.[/green]")
