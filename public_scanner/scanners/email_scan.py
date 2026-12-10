@@ -1,11 +1,9 @@
 """Email breach exposure checks."""
-
 import re
 from urllib.parse import quote
-
 from public_scanner.scanners.breach_intel import lookup_breaches
 
-EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+EMAIL_PATTERN = re.compile(r"^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
 
 
 def normalize_email(email: str) -> str:
@@ -21,13 +19,13 @@ def mask_email(email: str) -> str:
 
 
 def hibp_lookup_url(email: str) -> str:
-    """Build HIBP's official browser lookup URL."""
+    """Legacy helper retained for compatibility with older callers."""
     return f"https://haveibeenpwned.com/account/{quote(normalize_email(email), safe='')}"
 
 
-def check_email_breaches(email: str, api_key: str | None = None) -> dict:
+def check_email_breaches(email: str) -> dict:
     normalized = normalize_email(email)
-    result = lookup_breaches(normalized, api_key)
+    result = lookup_breaches(normalized)
     result["email"] = mask_email(normalized)
     result["lookup_type"] = "email"
     return result
@@ -37,11 +35,8 @@ def build_email_report(email: str, found: bool | None, notes: str = "") -> dict:
     """Legacy manual-confirmation report; retained for backwards compatibility."""
     status = "found" if found is True else "not_found" if found is False else "inconclusive"
     return {
-        "email": mask_email(email),
-        "checked": status != "inconclusive",
-        "breached": found,
-        "status": status,
-        "notes": notes.strip(),
+        "email": mask_email(email), "checked": status != "inconclusive",
+        "breached": found, "status": status, "notes": notes.strip(),
         "source": "Have I Been Pwned (manual browser confirmation)",
         "automated": False,
         "limitations": "Manual result; not fetched automatically and not a complete exposure inventory.",
