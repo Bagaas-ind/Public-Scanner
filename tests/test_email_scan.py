@@ -33,3 +33,10 @@ def test_report_does_not_store_full_email():
     assert report["breached"] is True
     assert report["automated"] is False
     assert "person@example.com" not in str(report)
+
+
+def test_unknown_email_result_is_not_reported_as_clean():
+    report = build_email_report("person@example.com", None)
+    assert report["status"] == "inconclusive"
+    assert report["checked"] is False
+    assert report["breached"] is None
