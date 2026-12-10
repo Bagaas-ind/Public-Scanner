@@ -246,10 +246,12 @@ def email_check(
         "[dim]Hasil berdasarkan konfirmasi visual. CLI tidak membaca halaman HIBP "
         "dan tidak memeriksa inbox atau akun email.[/dim]"
     )
-    if platforms:
-        table = Table("Public site/platform observed")
-        for platform in platforms:
-            table.add_row(platform)
+    if breach_details:
+        table = Table("Platform", "Breach date", "Exposed data")
+        for item in breach_details:
+            table.add_row(
+                item["platform"], item["date"], ", ".join(item["exposed_data"])
+            )
         console.print(table)
     console.print(f"[green]JSON:[/green] {report_path}")
 
@@ -320,6 +322,11 @@ def phone_check(
     )
     console.print(f"[bold]Status:[/bold] {report['status']}")
     console.print(f"[bold]Situs yang dicatat:[/bold] {len(platforms)}")
+    if platforms:
+        table = Table("Public site/platform observed")
+        for platform in platforms:
+            table.add_row(platform)
+        console.print(table)
     console.print(
         "[dim]Tidak mendeteksi akun privat, registrasi WhatsApp/Telegram, "
         "atau memastikan nomor ada di database breach.[/dim]"
