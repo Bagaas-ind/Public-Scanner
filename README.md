@@ -2,73 +2,60 @@
 
 Python CLI untuk reconnaissance OSINT, pemetaan aset publik, dan pemeriksaan konfigurasi keamanan dasar pada domain yang Anda miliki atau memiliki izin untuk diuji.
 
-Public Scanner menggabungkan pengumpulan informasi pasif dengan pemeriksaan aktif yang terbatas, transparan, dan dapat dikonfigurasi. Tool ini tidak mengeksploitasi kerentanan, mencoba login, menebak kredensial, atau mengakses data privat.
-
 ## Fitur
 
-- **Expanded DNS reconnaissance** — A, AAAA, MX, NS, TXT, CAA, SOA, dan DMARC.
-- **Email/domain posture** — indikator keberadaan SPF, DMARC, CAA, dan MX; bukan audit konfigurasi penuh.
-- **Subdomain discovery pasif** — menggabungkan Certificate Transparency dari crt.sh dan Cert Spotter, dengan retry terbatas, deduplikasi, dan hasil parsial jika salah satu provider gagal.
-- **HTTP inspection** — status, redirect, server header, dan security headers (active/deep, wajib scope).
-- **TLS inspection** — masa berlaku dan identitas sertifikat (active/deep, wajib scope).
-- **Email exposure check** — pemeriksaan email sendiri melalui HIBP tanpa API key; pengguna dapat mencatat nama platform, tanggal breach, dan jenis data yang terekspos. Alamat disamarkan di laporan.
-- **Phone public-footprint check** — pencarian exact-match nomor HP sendiri di Google dan Bing; hasil situs/platform dicatat manual dan nomor disamarkan di laporan.
-- **Scope guard** — active checks hanya berjalan setelah target dimasukkan ke allowlist lokal.
-- **Reports** — laporan JSON dan HTML.
+- **DNS reconnaissance** — A, AAAA, MX, NS, TXT, CAA, SOA, dan DMARC.
+- **Subdomain discovery pasif** — Certificate Transparency dari crt.sh dan Cert Spotter.
+- **HTTP/TLS inspection** — pemeriksaan ringan untuk domain milik sendiri atau yang diizinkan.
+- **Email breach check gratis** — memeriksa email sendiri melalui XposedOrNot Community API tanpa API key atau langganan; menampilkan platform, tahun/tanggal yang tersedia, dan kategori data terekspos.
+- **Laporan JSON/HTML** — hasil disimpan lokal dengan email/nomor HP tersamarkan.
+- **Phone check transparan** — validasi dan masking nomor; pencarian breach nomor HP belum didukung karena belum ada sumber gratis terintegrasi yang dapat mengonfirmasi kecocokan nomor secara andal.
 
 ## Instalasi Windows (CMD)
 
-```cmd
+~~~cmd
 python -m venv .venv
-.venv\Scripts\activate.bat
+.venv\\Scripts\\activate.bat
 python -m pip install -e ".[dev]"
-```
+~~~
 
 ## Penggunaan
 
-```cmd
+~~~cmd
 public-scanner --help
 public-scanner scan example.com --mode passive
-```
+public-scanner email-check emailkamu@gmail.com
+public-scanner phone-check 081234567890
+~~~
+
+Email-check gratis dan tidak membutuhkan API key. Saat dijalankan, alamat email dikirim melalui HTTPS ke XposedOrNot untuk pencocokan breach. Hasil JSON disimpan di folder reports. API komunitas memiliki batas hingga 25 pemeriksaan per jam dan 100 per hari per IP.
+
+Phone-check saat ini hanya memvalidasi dan menyamarkan nomor, lalu menjelaskan bahwa pencarian breach exact-match belum didukung. Nomor tidak dikirim ke layanan pihak ketiga. Tool tidak membuka Google/Bing.
 
 Active/deep hanya untuk domain milik sendiri atau yang secara eksplisit diizinkan:
 
-```cmd
+~~~cmd
 public-scanner scope add example.com --reason "Domain milik saya"
 public-scanner scan example.com --mode deep
-```
+~~~
 
-Pemeriksaan exposure email dan nomor HP milik sendiri:
+## Privasi, batasan, dan penggunaan bertanggung jawab
 
-```cmd
-set HIBP_API_KEY=API_KEY_HIBP_KAMU
-public-scanner email-scan you@example.com
-public-scanner phone-scan 081234567890
-```
-
-Kedua perintah memakai endpoint breach HIBP dan menampilkan nama platform, tanggal breach, serta kategori data yang terekspos jika sumber mengembalikannya. API HIBP untuk pencarian akun memerlukan subscription API key. Simpan key sebagai environment variable `HIBP_API_KEY`; jangan commit key ke repository. Tanpa key, scanner menampilkan `source_unavailable`, bukan berpura-pura telah memeriksa atau menyatakan akun aman.
-
-Phone lookup didukung API HIBP, tetapi cakupannya sangat terbatas: HIBP menyatakan hanya sejumlah kecil breach historis yang memiliki data nomor telepon yang dapat dicari. Sebagian besar breach baru tidak memuat atribut ini. Karena itu, hasil kosong bukan bukti bahwa nomor tidak pernah bocor.
-
-Scanner tidak lagi membuka Google/Bing dan tidak mencoba menebak akun privat atau seluruh platform tempat email/nomor pernah didaftarkan. Laporan hanya menyimpan email/nomor dalam bentuk tersamarkan. Gunakan hanya identitas milik sendiri atau dengan persetujuan pemilik.
-
-## Batasan dan penggunaan bertanggung jawab
-
-- Passive scan menggunakan DNS publik dan beberapa sumber Certificate Transparency; hasilnya bukan inventaris lengkap. Provider dapat membatasi akses atau mengalami gangguan, sehingga laporan dapat berstatus parsial.
-- Tidak ada exploit, brute force, bypass, credential testing, account enumeration, fuzzing agresif, atau denial-of-service.
-- Pemeriksaan email dan nomor HP bukan pemindai database privat. Jangan gunakan nomor/email orang lain tanpa persetujuan.
+- Gunakan hanya email/nomor milik sendiri atau dengan persetujuan pemilik.
+- Hasil kosong berarti sumber tidak menemukan kecocokan pada dataset yang diindeks; bukan bukti bahwa email aman atau tidak pernah bocor.
+- Daftar breach tidak menunjukkan semua platform tempat seseorang pernah mendaftar. Riwayat registrasi akun privat tidak dapat diinventarisasi secara universal.
+- Nomor HP yang tercantum sebagai kategori data dalam insiden bukan bukti bahwa nomor tertentu milik Anda ikut bocor.
+- Tidak ada exploit, brute force, bypass, credential testing, account enumeration, scraping data privat, atau denial-of-service.
 - Allowlist adalah pengaman lokal, bukan bukti izin. Dapatkan izin eksplisit sebelum active/deep scan.
-- Indikator SPF/DMARC/CAA hanya memeriksa keberadaan record, bukan validitas atau efektivitas kebijakan.
-- Hasil scan bukan bukti bahwa sistem bebas dari kerentanan.
 
 ## Pengembangan
 
-```cmd
+~~~cmd
 pytest
 ruff check .
 ruff format --check .
-```
+~~~
 
 ## Lisensi
 
-MIT. Lihat [LICENSE](LICENSE).
+MIT. Lihat LICENSE.
