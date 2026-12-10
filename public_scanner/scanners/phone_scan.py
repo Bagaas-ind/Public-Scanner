@@ -34,15 +34,23 @@ def mask_phone(phone: str) -> str:
 def public_search_urls(phone: str) -> dict[str, str]:
     """Create exact-match public web searches; these send the number to search engines."""
     normalized = normalize_phone(phone)
-    query = quote_plus(f'"{normalized}"')
+    local_format = "0" + normalized[3:] if normalized.startswith("+62") else normalized
+    query = quote_plus(f'"{normalized}" OR "{local_format}"')
     return {
         "google": f"https://www.google.com/search?q={query}",
         "bing": f"https://www.bing.com/search?q={query}",
     }
 
 
-def build_phone_report(phone: str, found: bool | None, platforms: list[str], notes: str = "") -> dict:
-    status = "public_mentions_found" if found is True else "no_public_mentions_confirmed" if found is False else "inconclusive"
+def build_phone_report(
+    phone: str, found: bool | None, platforms: list[str], notes: str = ""
+) -> dict:
+    if found is True:
+        status = "public_mentions_found"
+    elif found is False:
+        status = "no_public_mentions_confirmed"
+    else:
+        status = "inconclusive"
     return {
         "phone": mask_phone(phone),
         "country_hint": "ID",
