@@ -14,16 +14,15 @@ def _request_json(url: str, params: dict, timeout: float, retries: int) -> list[
     timeout_config = httpx.Timeout(timeout, connect=min(timeout, 5.0))
     for attempt in range(retries + 1):
         try:
-            response = httpx.get(
-                url,
-                params=params,
+            with httpx.Client(
                 timeout=timeout_config,
                 follow_redirects=True,
                 headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
                 limits=limits,
-            )
-            response.raise_for_status()
-            payload = response.json()
+            ) as client:
+                response = client.get(url, params=params)
+                response.raise_for_status()
+                payload = response.json()
             if not isinstance(payload, list):
                 raise ValueError("Provider returned an unexpected JSON format.")
             return payload
