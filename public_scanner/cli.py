@@ -153,10 +153,14 @@ def _show_exposure_result(result: dict, identifier_label: str, identifier: str, 
     status = result.get("status", "unknown")
     if status == "breaches_found":
         console.print("[bold red]Known breach records found.[/bold red]")
+    elif status == "unsupported":
+        console.print("[yellow]Exact-match phone breach lookup is not supported.[/yellow]")
+    elif status == "rate_limited":
+        console.print("[yellow]Free API rate limit reached; try again later.[/yellow]")
     elif status == "no_public_results":
         console.print("[green]No publicly disclosable records returned by this source.[/green]")
     elif status == "source_unavailable":
-        console.print("[yellow]Automated source unavailable: configure HIBP_API_KEY.[/yellow]")
+        console.print("[yellow]Automated source unavailable; check your internet connection and try again.[/yellow]")
     else:
         console.print(f"[yellow]Lookup status: {status}[/yellow]")
     console.print(f"[bold]Source:[/bold] {result.get('source', 'Unknown')}")
@@ -188,7 +192,7 @@ def email_check(
     email: Annotated[str, typer.Argument(help="Email milik sendiri yang ingin diperiksa.")],
     output: Annotated[Path, typer.Option(help="Direktori laporan JSON.")] = Path("reports"),
 ) -> None:
-    """Check an owned email against structured HIBP breach records."""
+    """Check an owned email against the free XposedOrNot breach index."""
     try:
         normalized = normalize_email(email)
         result = check_email_breaches(normalized)
@@ -207,7 +211,7 @@ def phone_check(
     phone: Annotated[str, typer.Argument(help="Nomor HP milik sendiri dalam format Indonesia.")],
     output: Annotated[Path, typer.Option(help="Direktori laporan JSON.")] = Path("reports"),
 ) -> None:
-    """Check an owned phone number against HIBP's limited phone breach records."""
+    """Validate and mask an owned phone number; exact-match breach lookup is not available."""
     try:
         normalized = normalize_phone(phone)
         result = check_phone_breaches(normalized)
