@@ -14,19 +14,10 @@ from rich.table import Table
 from public_scanner.models import Finding, ScanResult
 from public_scanner.reporting import write_reports
 from public_scanner.scanners.dns_scan import inspect_dns
-from public_scanner.scanners.email_scan import (
-    build_email_report,
-    hibp_lookup_url,
-    normalize_email,
-)
+from public_scanner.scanners.email_scan import check_email_breaches, normalize_email
 from public_scanner.scanners.http_scan import inspect_http
 from public_scanner.scanners.passive import discover_subdomains
-from public_scanner.scanners.phone_scan import (
-    build_phone_report,
-    mask_phone,
-    normalize_phone,
-    public_search_urls,
-)
+from public_scanner.scanners.phone_scan import check_phone_breaches, mask_phone, normalize_phone
 from public_scanner.scanners.tls_scan import inspect_tls
 from public_scanner.scope import add_scope, is_in_scope
 from public_scanner.utils import normalize_domain
@@ -152,186 +143,79 @@ def scan(
     console.print(f"[green]HTML:[/green] {html_path}")
 
 
-@app.command("email-check")
-def email_check(
-    email: Annotated[str, typer.Argument(help="Email milik sendiri yang ingin diperiksa.")],
-    open_browser: Annotated[
-        bool,
-        typer.Option(
-            "--open-browser/--no-browser", help="Buka halaman pemeriksaan resmi HIBP."
-        ),
-    ] = True,
-    output: Annotated[Path, typer.Option(help="Direktori laporan JSON.")] = Path("reports"),
-) -> None:
-    """Buka pemeriksaan email gratis di HIBP dan simpan hasil yang Anda konfirmasi."""
-    import webbrowser
-
-    try:
-        normalized = normalize_email(email)
-        lookup_url = hibp_lookup_url(normalized)
-    except ValueError as exc:
-        raise typer.BadParameter(str(exc)) from exc
-
-    console.print(Panel.fit("[bold cyan]EMAIL EXPOSURE CHECK[/bold cyan]"))
-    console.print(f"Email: {build_email_report(normalized, False)['email']}")
-    console.print("[yellow]Pemeriksaan dilakukan di situs resmi Have I Been Pwned.[/yellow]")
-    console.print(
-        "[dim]Alamat email dikirim ke HIBP melalui browser. "
-        "Public-Scanner tidak menerima atau menyimpan alamat lengkap.[/dim]"
-    )
-
-    if open_browser:
-        opened = webbrowser.open(lookup_url)
-        if not opened:
-            console.print(f"[yellow]Browser tidak terbuka otomatis. Buka: {lookup_url}[/yellow]")
-    else:
-        console.print(f"Halaman pemeriksaan: {lookup_url}")
-
-    console.print("Selesaikan pemeriksaan pada halaman HIBP yang terbuka.")
-    console.print(
-        "[bold]Pilih hasil yang benar-benar kamu lihat di HIBP:[/bold]\n"
-        "  found       = satu atau lebih breach ditampilkan\n"
-        "  not_found   = HIBP menyatakan tidak ada breach\n"
-        "  unknown     = belum bisa memastikan / halaman gagal dibuka"
-    )
-    status = typer.prompt("Hasil", default="unknown").strip().lower()
-    while status not in {"found", "not_found", "unknown"}:
-        console.print("[red]Masukkan found, not_found, atau unknown.[/red]")
-        status = typer.prompt("Hasil", default="unknown").strip().lower()
-    found = True if status == "found" else False if status == "not_found" else None
-    breach_details = []
-    if found is True:
-        count = typer.prompt("Berapa breach yang terlihat? (isi angka)", default="1")
-        try:
-            total = max(1, min(int(count), 50))
-        except ValueError:
-            total = 1
-        for index in range(total):
-            console.print(f"[bold]Detail breach {index + 1}/{total}[/bold]")
-            platform = typer.prompt("Nama platform/situs", default="Tidak diketahui")
-            breach_date = typer.prompt(
-                "Tanggal/tahun breach (jika terlihat)", default="Tidak diketahui"
-            )
-            data_types = typer.prompt(
-                "Jenis data yang terekspos (pisahkan koma; contoh Email, Password)",
-                default="Tidak diketahui",
-            )
-            breach_details.append(
-                {
-                    "platform": platform.strip(),
-                    "date": breach_date.strip(),
-                    "exposed_data": [
-                        item.strip() for item in data_types.split(",") if item.strip()
-                    ],
-                }
-            )
-    notes = typer.prompt("Catatan tambahan (opsional)", default="", show_default=False)
-    result = build_email_report(normalized, found, notes)
-    result["breaches"] = breach_details
-
+def _show_exposure_result(result: dict, identifier_label: str, identifier: str, output: Path) -> None:
+    """Display and persist a structured breach-intelligence result."""
     output.mkdir(parents=True, exist_ok=True)
-    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:12]
-    report_path = output / f"email_{digest}.json"
+    digest = hashlib.sha256(identifier.encode("utf-8")).hexdigest()[:12]
+    report_path = output / f"{identifier_label}_{digest}.json"
     report_path.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    if found is True:
-        console.print("[bold red]HIBP menampilkan satu atau lebih breach.[/bold red]")
-    elif found is False:
-        console.print("[green]HIBP menyatakan tidak ada breach yang ditemukan.[/green]")
+    status = result.get("status", "unknown")
+    if status == "breaches_found":
+        console.print("[bold red]Known breach records found.[/bold red]")
+    elif status == "no_public_results":
+        console.print("[green]No publicly disclosable records returned by this source.[/green]")
+    elif status == "source_unavailable":
+        console.print("[yellow]Automated source unavailable: configure HIBP_API_KEY.[/yellow]")
     else:
-        console.print(
-            "[yellow]Hasil belum dapat dipastikan; laporan ditandai inconclusive.[/yellow]"
-        )
-    console.print(
-        "[dim]Hasil berdasarkan konfirmasi visual. CLI tidak membaca halaman HIBP "
-        "dan tidak memeriksa inbox atau akun email.[/dim]"
-    )
-    if breach_details:
-        table = Table("Platform", "Breach date", "Exposed data")
-        for item in breach_details:
+        console.print(f"[yellow]Lookup status: {status}[/yellow]")
+    console.print(f"[bold]Source:[/bold] {result.get('source', 'Unknown')}")
+    console.print(f"[bold]Message:[/bold] {result.get('message', '')}")
+
+    breaches = result.get("breaches", [])
+    if breaches:
+        table = Table("Platform", "Domain", "Breach date", "Exposed data", "Verified")
+        for item in breaches:
             table.add_row(
-                item["platform"], item["date"], ", ".join(item["exposed_data"])
+                str(item.get("title") or item.get("platform") or "Unknown"),
+                str(item.get("domain") or "-"),
+                str(item.get("breach_date") or "-"),
+                ", ".join(item.get("exposed_data") or []),
+                str(item.get("verified")),
             )
         console.print(table)
+    if result.get("coverage_note"):
+        console.print(f"[dim]{result['coverage_note']}[/dim]")
+    console.print(
+        "[dim]A missing result does not prove the account/number was never exposed. "
+        "Only records available to the selected source can be reported.[/dim]"
+    )
     console.print(f"[green]JSON:[/green] {report_path}")
 
 
-# Alias yang lebih mudah diingat untuk pemeriksaan paparan email.
+@app.command("email-check")
+def email_check(
+    email: Annotated[str, typer.Argument(help="Email milik sendiri yang ingin diperiksa.")],
+    output: Annotated[Path, typer.Option(help="Direktori laporan JSON.")] = Path("reports"),
+) -> None:
+    """Check an owned email against structured HIBP breach records."""
+    try:
+        normalized = normalize_email(email)
+        result = check_email_breaches(normalized)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    console.print(Panel.fit("[bold cyan]EMAIL BREACH INTELLIGENCE[/bold cyan]"))
+    console.print(f"Email: {result['email']}")
+    _show_exposure_result(result, "email", normalized, output)
+
+
 app.command("email-scan")(email_check)
 
 
 @app.command("phone-check")
 def phone_check(
     phone: Annotated[str, typer.Argument(help="Nomor HP milik sendiri dalam format Indonesia.")],
-    open_browser: Annotated[
-        bool,
-        typer.Option("--open-browser/--no-browser", help="Buka pencarian web publik."),
-    ] = True,
     output: Annotated[Path, typer.Option(help="Direktori laporan JSON.")] = Path("reports"),
 ) -> None:
-    """Periksa jejak publik nomor HP sendiri melalui pencarian web."""
-    import webbrowser
-
+    """Check an owned phone number against HIBP's limited phone breach records."""
     try:
         normalized = normalize_phone(phone)
-        urls = public_search_urls(normalized)
+        result = check_phone_breaches(normalized)
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
-
-    console.print(Panel.fit("[bold cyan]PHONE PUBLIC-FOOTPRINT CHECK[/bold cyan]"))
+    console.print(Panel.fit("[bold cyan]PHONE BREACH INTELLIGENCE[/bold cyan]"))
     console.print(f"Nomor: {mask_phone(normalized)}")
-    console.print(
-        "[yellow]Pencarian exact-match mengirim nomor ini ke Google dan Bing. "
-        "Gunakan hanya nomor milik sendiri atau dengan persetujuan pemilik.[/yellow]"
-    )
-    if open_browser:
-        for label, url in urls.items():
-            opened = webbrowser.open_new_tab(url)
-            if not opened:
-                console.print(f"[yellow]{label}: {url}[/yellow]")
-    else:
-        for label, url in urls.items():
-            console.print(f"{label}: {url}")
-
-    console.print(
-        "Periksa hasil pencarian. Ini hanya mencari penyebutan publik, "
-        "bukan mengecek pendaftaran akun privat."
-    )
-    answer = typer.prompt(
-        "Apakah ada hasil publik yang relevan? (yes/no/unknown)", default="unknown"
-    ).strip().lower()
-    while answer not in {"yes", "no", "unknown"}:
-        answer = typer.prompt(
-            "Masukkan yes, no, atau unknown", default="unknown"
-        ).strip().lower()
-    found = True if answer == "yes" else False if answer == "no" else None
-    platforms = []
-    if found is True:
-        raw_platforms = typer.prompt(
-            "Nama situs/platform yang terlihat (pisahkan koma)"
-        )
-        platforms = [item.strip() for item in raw_platforms.split(",") if item.strip()]
-    notes = typer.prompt("Catatan tambahan (opsional)", default="", show_default=False)
-    report = build_phone_report(normalized, found, platforms, notes)
-
-    output.mkdir(parents=True, exist_ok=True)
-    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:12]
-    report_path = output / f"phone_{digest}.json"
-    report_path.write_text(
-        json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
-    console.print(f"[bold]Status:[/bold] {report['status']}")
-    console.print(f"[bold]Situs yang dicatat:[/bold] {len(platforms)}")
-    if platforms:
-        table = Table("Public site/platform observed")
-        for platform in platforms:
-            table.add_row(platform)
-        console.print(table)
-    console.print(
-        "[dim]Tidak mendeteksi akun privat, registrasi WhatsApp/Telegram, "
-        "atau memastikan nomor ada di database breach.[/dim]"
-    )
-    console.print(f"[green]JSON:[/green] {report_path}")
+    _show_exposure_result(result, "phone", normalized, output)
 
 
 app.command("phone-scan")(phone_check)
