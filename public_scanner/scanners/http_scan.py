@@ -12,16 +12,24 @@ SECURITY_HEADERS = {
 
 
 def inspect_http(domain: str, timeout: float = 8.0) -> dict:
+    """Inspect one HTTPS endpoint and retain its redirect chain for reporting."""
     url = f"https://{domain}"
     try:
         response = httpx.get(
             url,
             timeout=timeout,
             follow_redirects=True,
+            max_redirects=10,
             headers={"User-Agent": "Public-Scanner/Research"},
         )
     except httpx.HTTPError as exc:
-        return {"url": url, "error": str(exc), "headers": {}, "findings": []}
+        return {
+            "url": url,
+            "error": f"{type(exc).__name__}: {exc}",
+            "headers": {},
+            "findings": [],
+            "redirects": [],
+        }
 
     headers = {key.lower(): value for key, value in response.headers.items()}
     findings = [
@@ -29,10 +37,21 @@ def inspect_http(domain: str, timeout: float = 8.0) -> dict:
         for key, detail in SECURITY_HEADERS.items()
         if key not in headers
     ]
+    redirects = [
+        {
+            "url": str(item.url),
+            "status_code": item.status_code,
+            "location": item.headers.get("location"),
+        }
+        for item in response.history
+    ]
     return {
         "url": url,
         "final_url": str(response.url),
         "status_code": response.status_code,
+        "http_version": response.http_version,
+        "redirect_count": len(redirects),
+        "redirects": redirects,
         "server": headers.get("server"),
         "headers": headers,
         "findings": findings,
