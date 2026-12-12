@@ -25,9 +25,7 @@ from public_scanner.utils import normalize_domain
 app = typer.Typer(
     no_args_is_help=True, help="Public information reconnaissance and asset inspection."
 )
-scope_app = typer.Typer(
-    help="Manage locally authorized targets for active inspection."
-)
+scope_app = typer.Typer(help="Manage locally authorized targets for active inspection.")
 app.add_typer(scope_app, name="scope")
 console = Console()
 
@@ -131,11 +129,9 @@ def scan(
     subdomain_data = result.data.get("subdomains", {})
     summary.add_row("Subdomains", str(len(subdomain_data.get("hosts", []))))
     if subdomain_data:
-        summary.add_row(
-            "CT providers",
-            f"{sum(value == 'completed' for value in subdomain_data['providers'].values())}/"
-            f"{len(subdomain_data['providers'])} completed",
-        )
+        providers = subdomain_data.get("providers", {})
+        completed = sum(value == "completed" for value in providers.values())
+        summary.add_row("CT providers", f"{completed}/{len(providers)} completed")
     summary.add_row("Findings", str(len(result.findings)))
     summary.add_row("Errors", str(len(result.errors)))
     console.print(summary)
@@ -159,22 +155,29 @@ def _show_exposure_result(result: dict, identifier_label: str, identifier: str, 
         console.print("[yellow]Free API rate limit reached; try again later.[/yellow]")
     elif status == "no_public_results":
         console.print("[green]No publicly disclosable records returned by this source.[/green]")
-    elif status == "source_unavailable":
-        console.print("[yellow]Automated source unavailable; check your internet connection and try again.[/yellow]")
+    elif status in ("source_unavailable", "source_error"):
+        console.print("[yellow]Automated source unavailable; check your connection and try again.[/yellow]")
     else:
         console.print(f"[yellow]Lookup status: {status}[/yellow]")
     console.print(f"[bold]Source:[/bold] {result.get('source', 'Unknown')}")
     console.print(f"[bold]Message:[/bold] {result.get('message', '')}")
 
     breaches = result.get("breaches", [])
-    if breaches:
+    if isinstance(breaches, list) and breaches:
         table = Table("Platform", "Domain", "Breach date", "Exposed data", "Verified")
         for item in breaches:
+            if not isinstance(item, dict):
+                continue
+            exposed = item.get("exposed_data") or []
+            if isinstance(exposed, str):
+                exposed = [exposed]
+            if not isinstance(exposed, list):
+                exposed = []
             table.add_row(
                 str(item.get("title") or item.get("platform") or "Unknown"),
                 str(item.get("domain") or "-"),
                 str(item.get("breach_date") or "-"),
-                ", ".join(item.get("exposed_data") or []),
+                ", ".join(str(value) for value in exposed),
                 str(item.get("verified")),
             )
         console.print(table)
