@@ -1,6 +1,7 @@
 """JSON and HTML report writers."""
 
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -36,6 +37,8 @@ def _prepare_report(result: dict) -> dict:
     findings = prepared.get("findings") or []
     counts: dict[str, int] = {}
     for finding in findings:
+        if not isinstance(finding, dict):
+            continue
         severity = str(finding.get("severity") or "unknown").lower()
         counts[severity] = counts.get(severity, 0) + 1
     prepared["severity_summary"] = counts or {"none": 0}
@@ -54,9 +57,16 @@ def _prepare_report(result: dict) -> dict:
     return prepared
 
 
+def _safe_target_name(target: object) -> str:
+    """Create a filesystem-safe report stem without trusting the supplied target."""
+    raw = str(target or "scan")
+    safe = re.sub(r"[^A-Za-z0-9_-]+", "_", raw).strip("._-")
+    return safe[:100] or "scan"
+
+
 def write_reports(result: dict, output_dir: Path) -> tuple[Path, Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
-    safe_target = result["target"].replace(".", "_")
+    safe_target = _safe_target_name(result.get("target"))
     json_path = output_dir / f"{safe_target}.json"
     html_path = output_dir / f"{safe_target}.html"
     report = _prepare_report(result)
