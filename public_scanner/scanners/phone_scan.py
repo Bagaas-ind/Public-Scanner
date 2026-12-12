@@ -4,9 +4,13 @@ import re
 
 def normalize_phone(phone: str, default_country: str = "ID") -> str:
     """Normalize common Indonesian phone formats to E.164-style +62."""
+    if not isinstance(phone, str):
+        raise ValueError("Nomor harus berupa teks.")
+
     value = re.sub(r"[\s().-]", "", phone.strip())
     if not re.fullmatch(r"\+?\d{8,15}", value):
         raise ValueError("Nomor tidak valid. Gunakan format 08..., 62..., atau +62....")
+
     if default_country == "ID":
         if value.startswith("08"):
             value = "+62" + value[1:]
@@ -16,8 +20,14 @@ def normalize_phone(phone: str, default_country: str = "ID") -> str:
             value = "+" + value
         elif not value.startswith("+"):
             raise ValueError("Gunakan nomor Indonesia 08..., 62..., atau +62....")
+
+        if value.startswith("+620"):
+            raise ValueError("Setelah kode negara +62, nomor tidak boleh diawali angka 0.")
+        if not value.startswith("+628"):
+            raise ValueError("Nomor Indonesia harus menggunakan awalan +628.")
     elif not value.startswith("+"):
         raise ValueError("Nomor internasional harus memakai awalan +.")
+
     digits = value[1:]
     if not 8 <= len(digits) <= 15:
         raise ValueError("Panjang nomor di luar rentang E.164.")
