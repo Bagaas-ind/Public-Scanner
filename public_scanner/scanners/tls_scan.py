@@ -1,11 +1,15 @@
 """TLS certificate metadata inspection."""
 
+import math
 import socket
 import ssl
 from datetime import UTC, datetime
 
 
 def inspect_tls(domain: str, timeout: float = 5.0) -> dict:
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("TLS timeout must be a finite number greater than zero.")
+
     context = ssl.create_default_context()
     with socket.create_connection((domain, 443), timeout=timeout) as raw_socket:
         with context.wrap_socket(raw_socket, server_hostname=domain) as tls_socket:
@@ -14,13 +18,17 @@ def inspect_tls(domain: str, timeout: float = 5.0) -> dict:
             cipher = tls_socket.cipher()
 
     not_after = cert.get("notAfter")
-    expires_at = (
-        datetime.strptime(not_after, "%b %d %H:%M:%S %Y %Z")
-        .replace(tzinfo=UTC)
-        .isoformat()
-        if not_after
-        else None
-    )
+    expires_at = None
+    if not_after:
+        try:
+            expires_at = (
+                datetime.strptime(not_after, "%b %d %H:%M:%S %Y %Z")
+                .replace(tzinfo=UTC)
+                .isoformat()
+            )
+        except ValueError:
+            expires_at = None
+
     remaining_days = None
     if expires_at:
         expiry = datetime.fromisoformat(expires_at)
@@ -35,4 +43,5 @@ def inspect_tls(domain: str, timeout: float = 5.0) -> dict:
         "subject_alt_name": cert.get("subjectAltName", []),
         "version": protocol,
         "cipher": cipher[0] if cipher else None,
+        "expiry_parseable": expires_at is not None,
     }
