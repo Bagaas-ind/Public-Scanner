@@ -9,6 +9,11 @@ USER_AGENT = "Public-Scanner/Research (+https://github.com/Bagaas-ind/Public-Sca
 
 def _request_json(url: str, params: dict, timeout: float, retries: int) -> list[dict]:
     """Fetch JSON with bounded retries; raise the final error to the caller."""
+    if timeout <= 0:
+        raise ValueError("Provider timeout must be greater than zero.")
+    if retries < 0 or retries > 5:
+        raise ValueError("Provider retries must be between 0 and 5.")
+
     last_error: Exception | None = None
     limits = httpx.Limits(max_connections=2, max_keepalive_connections=1)
     timeout_config = httpx.Timeout(timeout, connect=min(timeout, 5.0))
@@ -25,7 +30,7 @@ def _request_json(url: str, params: dict, timeout: float, retries: int) -> list[
                 payload = response.json()
             if not isinstance(payload, list):
                 raise ValueError("Provider returned an unexpected JSON format.")
-            return payload
+            return [item for item in payload if isinstance(item, dict)]
         except (httpx.HTTPError, ValueError) as exc:
             last_error = exc
             if attempt < retries:
@@ -43,8 +48,6 @@ def _crtsh_hosts(domain: str, timeout: float, retries: int) -> set[str]:
     )
     hosts: set[str] = set()
     for item in rows:
-        if not isinstance(item, dict):
-            continue
         for candidate in str(item.get("name_value", "")).splitlines():
             host = candidate.strip().lower().rstrip(".").lstrip("*.")
             if host.endswith(f".{domain}") and host != domain:
@@ -66,8 +69,6 @@ def _certspotter_hosts(domain: str, timeout: float, retries: int) -> set[str]:
     )
     hosts: set[str] = set()
     for item in rows:
-        if not isinstance(item, dict):
-            continue
         names = item.get("dns_names", [])
         if not isinstance(names, list):
             continue
@@ -82,6 +83,9 @@ def discover_subdomains(
     domain: str, timeout: float = 12.0, retries: int = 2
 ) -> dict:
     """Aggregate public CT results; one unavailable provider won't discard another."""
+    if not isinstance(domain, str) or not domain.strip():
+        raise ValueError("A target domain is required.")
+
     providers = {
         "crt_sh": _crtsh_hosts,
         "certspotter": _certspotter_hosts,
@@ -94,7 +98,7 @@ def discover_subdomains(
         try:
             discovered.update(provider(domain, timeout, retries))
             provider_status[name] = "completed"
-        except Exception as exc:  # A provider outage must not stop other passive sources.
+        except Exception as exc:
             provider_status[name] = "failed"
             errors.append(f"{name}: {type(exc).__name__}: {exc}")
 
