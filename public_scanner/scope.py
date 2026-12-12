@@ -8,6 +8,7 @@ from pathlib import Path
 from public_scanner.utils import normalize_domain
 
 SCOPE_FILE = Path.home() / ".public-scanner" / "scope.json"
+MAX_REASON_LENGTH = 500
 
 
 def load_scope() -> dict[str, str]:
@@ -28,7 +29,7 @@ def load_scope() -> dict[str, str]:
             normalized = normalize_domain(domain)
         except ValueError:
             continue
-        entries[normalized] = reason.strip() or "User-declared authorized scope"
+        entries[normalized] = reason.strip()[:MAX_REASON_LENGTH] or "User-declared authorized scope"
     return entries
 
 
@@ -54,9 +55,14 @@ def _write_scope(scope: dict[str, str]) -> None:
 
 
 def add_scope(domain: str, reason: str) -> None:
+    if not isinstance(reason, str):
+        raise ValueError("Authorization note must be text.")
     normalized = normalize_domain(domain)
+    clean_reason = reason.strip()
+    if len(clean_reason) > MAX_REASON_LENGTH:
+        raise ValueError(f"Authorization note must be {MAX_REASON_LENGTH} characters or fewer.")
     scope = load_scope()
-    scope[normalized] = reason.strip() or "User-declared authorized scope"
+    scope[normalized] = clean_reason or "User-declared authorized scope"
     _write_scope(scope)
 
 
