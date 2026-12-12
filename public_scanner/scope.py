@@ -1,6 +1,8 @@
 """Local authorization allowlist for active checks."""
 
 import json
+import os
+import tempfile
 from pathlib import Path
 
 from public_scanner.utils import normalize_domain
@@ -13,17 +15,49 @@ def load_scope() -> dict[str, str]:
         return {}
     try:
         value = json.loads(SCOPE_FILE.read_text(encoding="utf-8"))
-        return value if isinstance(value, dict) else {}
     except (OSError, json.JSONDecodeError):
         return {}
+    if not isinstance(value, dict):
+        return {}
+
+    entries: dict[str, str] = {}
+    for domain, reason in value.items():
+        if not isinstance(domain, str) or not isinstance(reason, str):
+            continue
+        try:
+            normalized = normalize_domain(domain)
+        except ValueError:
+            continue
+        entries[normalized] = reason.strip() or "User-declared authorized scope"
+    return entries
+
+
+def _write_scope(scope: dict[str, str]) -> None:
+    SCOPE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=SCOPE_FILE.parent,
+            prefix=".scope-",
+            suffix=".tmp",
+            delete=False,
+        ) as temporary:
+            temporary_path = temporary.name
+            json.dump(scope, temporary, indent=2, ensure_ascii=False)
+            temporary.write("\n")
+        os.replace(temporary_path, SCOPE_FILE)
+    finally:
+        if temporary_path and os.path.exists(temporary_path):
+            os.unlink(temporary_path)
 
 
 def add_scope(domain: str, reason: str) -> None:
     normalized = normalize_domain(domain)
-    SCOPE_FILE.parent.mkdir(parents=True, exist_ok=True)
     scope = load_scope()
     scope[normalized] = reason.strip() or "User-declared authorized scope"
-    SCOPE_FILE.write_text(json.dumps(scope, indent=2), encoding="utf-8")
+    _write_scope(scope)
 
 
 def is_in_scope(domain: str) -> bool:
