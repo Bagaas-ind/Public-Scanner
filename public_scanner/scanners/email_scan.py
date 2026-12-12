@@ -1,21 +1,26 @@
 """Email breach exposure checks."""
 import re
 from urllib.parse import quote
+
 from public_scanner.scanners.breach_intel import lookup_breaches
 
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 
 def normalize_email(email: str) -> str:
+    if not isinstance(email, str):
+        raise ValueError("Email address must be text.")
     normalized = email.strip().lower()
-    if not EMAIL_PATTERN.fullmatch(normalized):
+    if len(normalized) > 254 or not EMAIL_PATTERN.fullmatch(normalized):
         raise ValueError("Invalid email address.")
     return normalized
 
 
 def mask_email(email: str) -> str:
     local, domain = normalize_email(email).rsplit("@", 1)
-    return f"{local[:1]}{'*' * max(2, len(local) - 1)}@{domain}"
+    visible = local[:1]
+    hidden = "*" * min(8, max(2, len(local) - 1))
+    return f"{visible}{hidden}@{domain}"
 
 
 def hibp_lookup_url(email: str) -> str:
