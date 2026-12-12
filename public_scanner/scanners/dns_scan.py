@@ -1,5 +1,7 @@
 """Expanded, low-impact DNS reconnaissance."""
 
+import re
+
 import dns.resolver
 
 NO_RECORD = (dns.resolver.NoAnswer, dns.resolver.NXDOMAIN, dns.resolver.NoNameservers)
@@ -19,6 +21,10 @@ def _has_record(records: list[str]) -> bool:
     return any(not value.startswith("ERROR:") for value in records)
 
 
+def _record_values(records: list[str]) -> list[str]:
+    return [value for value in records if not value.startswith("ERROR:")]
+
+
 def inspect_dns(domain: str) -> dict:
     """Collect public DNS records and summarize common email/domain controls."""
     records = {
@@ -27,13 +33,17 @@ def inspect_dns(domain: str) -> dict:
     }
     records["DMARC"] = _query(f"_dmarc.{domain}", "TXT")
 
-    root_txt = " ".join(value for value in records["TXT"] if not value.startswith("ERROR:")).lower()
-    dmarc_txt = " ".join(
-        value for value in records["DMARC"] if not value.startswith("ERROR:")
-    ).lower()
+    root_txt = " ".join(_record_values(records["TXT"])).lower()
+    dmarc_txt = " ".join(_record_values(records["DMARC"])).lower()
+    spf_records = re.findall(r"v=spf1", root_txt)
+    dmarc_policy = re.search(r"(?:^|[;\s])p\s*=\s*(none|quarantine|reject)", dmarc_txt)
+
     records["posture"] = {
-        "spf_present": "v=spf1" in root_txt,
+        "spf_present": bool(spf_records),
+        "spf_record_count": len(spf_records),
+        "spf_multiple_records": len(spf_records) > 1,
         "dmarc_present": "v=dmarc1" in dmarc_txt,
+        "dmarc_policy": dmarc_policy.group(1) if dmarc_policy else None,
         "caa_present": _has_record(records["CAA"]),
         "mx_present": _has_record(records["MX"]),
     }
