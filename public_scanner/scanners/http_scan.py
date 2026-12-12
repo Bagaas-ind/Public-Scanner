@@ -1,5 +1,7 @@
 """Low-impact HTTP and security-header inspection."""
 
+import math
+
 import httpx
 
 SECURITY_HEADERS = {
@@ -13,6 +15,9 @@ SECURITY_HEADERS = {
 
 def inspect_http(domain: str, timeout: float = 8.0) -> dict:
     """Inspect one HTTPS endpoint and retain its redirect chain for reporting."""
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("HTTP timeout must be a finite number greater than zero.")
+
     url = f"https://{domain}"
     try:
         response = httpx.get(
@@ -29,6 +34,7 @@ def inspect_http(domain: str, timeout: float = 8.0) -> dict:
             "headers": {},
             "findings": [],
             "redirects": [],
+            "redirect_count": 0,
         }
 
     headers = {key.lower(): value for key, value in response.headers.items()}
