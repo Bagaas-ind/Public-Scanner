@@ -1,5 +1,6 @@
 """Resilient passive subdomain discovery from public certificate datasets."""
 
+import math
 import time
 
 import httpx
@@ -9,8 +10,8 @@ USER_AGENT = "Public-Scanner/Research (+https://github.com/Bagaas-ind/Public-Sca
 
 def _request_json(url: str, params: dict, timeout: float, retries: int) -> list[dict]:
     """Fetch JSON with bounded retries; raise the final error to the caller."""
-    if timeout <= 0:
-        raise ValueError("Provider timeout must be greater than zero.")
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("Provider timeout must be a finite number greater than zero.")
     if retries < 0 or retries > 5:
         raise ValueError("Provider retries must be between 0 and 5.")
 
