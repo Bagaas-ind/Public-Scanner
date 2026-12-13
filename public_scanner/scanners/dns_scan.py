@@ -33,9 +33,12 @@ def inspect_dns(domain: str) -> dict:
     }
     records["DMARC"] = _query(f"_dmarc.{domain}", "TXT")
 
-    root_txt = " ".join(_record_values(records["TXT"])).lower()
+    root_txt_records = _record_values(records["TXT"])
     dmarc_txt = " ".join(_record_values(records["DMARC"])).lower()
-    spf_records = re.findall(r"v=spf1", root_txt)
+    spf_records = [
+        value for value in root_txt_records
+        if value.strip().strip('"').lower().startswith("v=spf1")
+    ]
     dmarc_policy = re.search(r"(?:^|[;\s])p\s*=\s*(none|quarantine|reject)", dmarc_txt)
 
     records["posture"] = {
