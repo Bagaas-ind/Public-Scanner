@@ -14,8 +14,14 @@ def normalize_domain(value: str) -> str:
         raise ValueError("Target must be a valid hostname or URL.")
 
     parsed = urlparse(raw if "://" in raw else f"//{raw}")
+    if parsed.scheme and parsed.scheme.lower() not in {"http", "https"}:
+        raise ValueError("Target URLs must use HTTP or HTTPS.")
     if parsed.username is not None or parsed.password is not None:
         raise ValueError("Credentials are not allowed in a target URL.")
+    try:
+        parsed.port
+    except ValueError as exc:
+        raise ValueError("Target URL contains an invalid port.") from exc
 
     host = parsed.hostname or ""
     try:
