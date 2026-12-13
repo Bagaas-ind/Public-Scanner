@@ -31,6 +31,14 @@ small{color:#596579}
 </body></html>"""
 
 
+def _parse_timestamp(value: object) -> datetime:
+    """Parse ISO timestamps consistently; treat timezone-naive values as UTC."""
+    if not isinstance(value, str):
+        raise ValueError("Timestamp must be text.")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed
+
+
 def _prepare_report(result: dict) -> dict:
     """Return a report copy enriched with duration and normalized severity counts."""
     prepared = dict(result)
@@ -48,8 +56,8 @@ def _prepare_report(result: dict) -> dict:
     duration = None
     if started and completed:
         try:
-            start_time = datetime.fromisoformat(started.replace("Z", "+00:00"))
-            end_time = datetime.fromisoformat(completed.replace("Z", "+00:00"))
+            start_time = _parse_timestamp(started)
+            end_time = _parse_timestamp(completed)
             duration = max(0.0, (end_time - start_time).total_seconds())
         except (TypeError, ValueError):
             duration = None
