@@ -59,3 +59,15 @@ ruff format --check .
 ## Lisensi
 
 MIT. Lihat LICENSE.
+
+
+### Revoke an authorized target
+
+Remove a domain from the local allowlist when an assessment is complete:
+
+```bash
+public-scanner scope remove example.com
+public-scanner scope list
+```
+
+Revoking a target prevents future active/deep scans from passing the local authorization check until it is explicitly added again.
