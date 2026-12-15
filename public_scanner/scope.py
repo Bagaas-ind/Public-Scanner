@@ -66,6 +66,17 @@ def add_scope(domain: str, reason: str) -> None:
     _write_scope(scope)
 
 
+def remove_scope(domain: str) -> bool:
+    """Remove a domain from the local active-scan authorization allowlist."""
+    normalized = normalize_domain(domain)
+    scope = load_scope()
+    if normalized not in scope:
+        return False
+    del scope[normalized]
+    _write_scope(scope)
+    return True
+
+
 def is_in_scope(domain: str) -> bool:
     normalized = normalize_domain(domain)
     return normalized in load_scope()
