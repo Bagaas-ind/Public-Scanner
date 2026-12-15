@@ -19,7 +19,7 @@ from public_scanner.scanners.http_scan import inspect_http
 from public_scanner.scanners.passive import discover_subdomains
 from public_scanner.scanners.phone_scan import check_phone_breaches, mask_phone, normalize_phone
 from public_scanner.scanners.tls_scan import inspect_tls
-from public_scanner.scope import add_scope, is_in_scope
+from public_scanner.scope import add_scope, is_in_scope, remove_scope
 from public_scanner.utils import normalize_domain
 
 app = typer.Typer(
@@ -45,6 +45,20 @@ def scope_add(
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
     console.print(f"[green]Added [bold]{normalize_domain(domain)}[/bold] to local active-scan scope.[/green]")
+
+
+@scope_app.command("remove")
+def scope_remove(
+    domain: Annotated[str, typer.Argument(help="Previously authorized domain to revoke.")],
+) -> None:
+    try:
+        removed = remove_scope(domain)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    if removed:
+        console.print(f"[green]Removed [bold]{normalize_domain(domain)}[/bold] from active-scan scope.[/green]")
+    else:
+        console.print("[yellow]Domain was not present in active-scan scope.[/yellow]")
 
 
 @scope_app.command("list")
