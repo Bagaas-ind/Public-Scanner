@@ -48,6 +48,8 @@ def _write_scope(scope: dict[str, str]) -> None:
             temporary_path = temporary.name
             json.dump(scope, temporary, indent=2, ensure_ascii=False)
             temporary.write("\n")
+            temporary.flush()
+            os.fsync(temporary.fileno())
         os.replace(temporary_path, SCOPE_FILE)
     finally:
         if temporary_path and os.path.exists(temporary_path):
