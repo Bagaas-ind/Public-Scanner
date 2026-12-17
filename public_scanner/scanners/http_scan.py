@@ -14,7 +14,7 @@ SECURITY_HEADERS = {
 
 
 def inspect_http(domain: str, timeout: float = 8.0) -> dict:
-    """Inspect one HTTPS endpoint and retain its redirect chain for reporting."""
+    """Inspect only the requested HTTPS endpoint without following redirects."""
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("HTTP timeout must be a finite number greater than zero.")
 
@@ -23,7 +23,7 @@ def inspect_http(domain: str, timeout: float = 8.0) -> dict:
         response = httpx.get(
             url,
             timeout=timeout,
-            follow_redirects=True,
+            follow_redirects=False,
             max_redirects=10,
             headers={"User-Agent": "Public-Scanner/Research"},
         )
