@@ -8,7 +8,7 @@ from pathlib import Path
 from jinja2 import Environment, select_autoescape
 
 HTML_TEMPLATE = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Public Scanner report - {{ result.target }}</title>
 <style>
 body{font:15px system-ui;max-width:1000px;margin:40px auto;padding:0 20px;color:#172033}
@@ -75,8 +75,10 @@ def _safe_target_name(target: object) -> str:
 def write_reports(result: dict, output_dir: Path) -> tuple[Path, Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
     safe_target = _safe_target_name(result.get("target"))
-    json_path = output_dir / f"{safe_target}.json"
-    html_path = output_dir / f"{safe_target}.html"
+    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+    report_stem = f"{safe_target}_{timestamp}"
+    json_path = output_dir / f"{report_stem}.json"
+    html_path = output_dir / f"{report_stem}.html"
     report = _prepare_report(result)
     json_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     template = Environment(autoescape=select_autoescape(["html", "xml"])).from_string(HTML_TEMPLATE)
