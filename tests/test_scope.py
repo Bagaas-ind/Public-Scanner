@@ -75,3 +75,24 @@ def test_add_scope_rejects_overlong_reason(tmp_path, monkeypatch):
 
     with pytest.raises(ValueError, match="500 characters"):
         scope.add_scope("example.com", "x" * 501)
+
+
+def test_adding_domain_does_not_remove_existing_scope(tmp_path, monkeypatch):
+    monkeypatch.setattr(scope, "SCOPE_FILE", tmp_path / "scope.json")
+
+    scope.add_scope("first.example", "First authorized domain")
+    scope.add_scope("second.example", "Second authorized domain")
+
+    assert scope.load_scope() == {
+        "first.example": "First authorized domain",
+        "second.example": "Second authorized domain",
+    }
+
+
+def test_readding_domain_updates_its_authorization_note(tmp_path, monkeypatch):
+    monkeypatch.setattr(scope, "SCOPE_FILE", tmp_path / "scope.json")
+
+    scope.add_scope("example.com", "Old note")
+    scope.add_scope("https://EXAMPLE.com/path", "Updated note")
+
+    assert scope.load_scope() == {"example.com": "Updated note"}
