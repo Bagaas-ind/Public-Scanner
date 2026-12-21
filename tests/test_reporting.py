@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from public_scanner.reporting import write_reports
@@ -69,8 +70,6 @@ def test_report_summary_counts_findings_case_insensitively(tmp_path: Path):
     }
 
     json_path, _ = write_reports(result, tmp_path)
-    import json
-
     report = json.loads(json_path.read_text(encoding="utf-8"))
     assert report["severity_summary"] == {"high": 2, "low": 1}
     assert report["duration_seconds"] == 60.0
