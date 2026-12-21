@@ -36,10 +36,10 @@ def test_phone_lookup_is_honestly_unsupported_and_does_not_send_number():
 
 def test_international_number_requires_explicit_plus_prefix():
     assert normalize_phone("+44 20 7183 8750", default_country="GB") == "+442071838750"
-    with pytest.raises(ValueError, match="must use"):
+    with pytest.raises(ValueError, match="awalan \+"):
         normalize_phone("442071838750", default_country="GB")
 
 
 def test_indonesian_number_rejects_country_code_followed_by_zero():
-    with pytest.raises(ValueError, match="must not start"):
+    with pytest.raises(ValueError, match="tidak boleh diawali"):
         normalize_phone("+62081234567890")
