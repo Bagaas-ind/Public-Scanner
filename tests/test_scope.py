@@ -96,3 +96,19 @@ def test_readding_domain_updates_its_authorization_note(tmp_path, monkeypatch):
     scope.add_scope("https://EXAMPLE.com/path", "Updated note")
 
     assert scope.load_scope() == {"example.com": "Updated note"}
+
+
+def test_add_scope_rejects_non_text_authorization_note(tmp_path, monkeypatch):
+    monkeypatch.setattr(scope, "SCOPE_FILE", tmp_path / "scope.json")
+
+    with pytest.raises(ValueError, match="must be text"):
+        scope.add_scope("example.com", None)
+
+
+def test_add_scope_accepts_exact_maximum_note_length(tmp_path, monkeypatch):
+    monkeypatch.setattr(scope, "SCOPE_FILE", tmp_path / "scope.json")
+    reason = "x" * scope.MAX_REASON_LENGTH
+
+    scope.add_scope("example.com", reason)
+
+    assert scope.load_scope()["example.com"] == reason
