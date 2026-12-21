@@ -1,5 +1,10 @@
 import pytest
-from public_scanner.scanners.phone_scan import check_phone_breaches, mask_phone, normalize_phone
+
+from public_scanner.scanners.phone_scan import (
+    check_phone_breaches,
+    mask_phone,
+    normalize_phone,
+)
 
 
 @pytest.mark.parametrize(("raw", "expected"), [
@@ -27,3 +32,14 @@ def test_phone_lookup_is_honestly_unsupported_and_does_not_send_number():
     assert result["status"] == "unsupported"
     assert result["phone"] == mask_phone("081234567890")
     assert "081234567890" not in str(result)
+
+
+def test_international_number_requires_explicit_plus_prefix():
+    assert normalize_phone("+44 20 7183 8750", default_country="GB") == "+442071838750"
+    with pytest.raises(ValueError, match="must use"):
+        normalize_phone("442071838750", default_country="GB")
+
+
+def test_indonesian_number_rejects_country_code_followed_by_zero():
+    with pytest.raises(ValueError, match="must not start"):
+        normalize_phone("+62081234567890")
