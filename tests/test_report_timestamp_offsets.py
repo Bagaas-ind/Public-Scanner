@@ -10,7 +10,7 @@ def test_timestamp_parser_preserves_explicit_timezone_offset():
 def test_duration_uses_elapsed_time_across_different_offsets():
     prepared = _prepare_report({
         "started_at": "2026-12-28T12:00:00+07:00",
-        "completed_at": "2026-12-28T06:00:30+00:00",
+        "completed_at": "2026-12-28T05:00:30+00:00",
         "findings": [],
     })
 
