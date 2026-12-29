@@ -81,6 +81,6 @@ def write_reports(result: dict, output_dir: Path) -> tuple[Path, Path]:
     html_path = output_dir / f"{report_stem}.html"
     report = _prepare_report(result)
     json_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-    template = Environment(autoescape=select_autoescape(["html", "xml"])).from_string(HTML_TEMPLATE)
+    template = Environment(autoescape=True).from_string(HTML_TEMPLATE)
     html_path.write_text(template.render(result=report), encoding="utf-8")
     return json_path, html_path
