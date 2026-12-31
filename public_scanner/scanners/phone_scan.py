@@ -8,7 +8,7 @@ def normalize_phone(phone: str, default_country: str = "ID") -> str:
         raise ValueError("Nomor harus berupa teks.")
 
     value = re.sub(r"[\s().-]", "", phone.strip())
-    if not re.fullmatch(r"\+?\d{8,15}", value):
+    if not re.fullmatch(r"\+?[0-9]{8,15}", value):
         raise ValueError("Nomor tidak valid. Gunakan format 08..., 62..., atau +62....")
 
     if not isinstance(default_country, str) or not re.fullmatch(r"[A-Za-z]{2}", default_country):
