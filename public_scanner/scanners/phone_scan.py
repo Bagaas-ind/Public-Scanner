@@ -11,6 +11,10 @@ def normalize_phone(phone: str, default_country: str = "ID") -> str:
     if not re.fullmatch(r"\+?\d{8,15}", value):
         raise ValueError("Nomor tidak valid. Gunakan format 08..., 62..., atau +62....")
 
+    if not isinstance(default_country, str) or not re.fullmatch(r"[A-Za-z]{2}", default_country):
+        raise ValueError("Kode negara harus berupa kode dua huruf.")
+
+    default_country = default_country.upper()
     if default_country == "ID":
         if value.startswith("08"):
             value = "+62" + value[1:]
