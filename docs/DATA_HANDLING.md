@@ -17,3 +17,9 @@ Public Scanner is intended for authorized, limited inspection. Review the follow
 - Do not commit generated reports, credentials, API tokens, or private target inventories.
 - A result with no matches is not proof that an account or domain is safe.
 - Check provider terms, rate limits, and privacy notices before use.
+
+## Pre-scan authorization check
+
+Before each run, record the approved domain or asset, the permitted scan mode, and any rate or time limits. Keep discovery within that explicit scope; do not treat a related hostname or third-party service as automatically authorized.
+
+When reviewing a report, separate observed facts from inferred risk. Include the collection time and the scan mode so readers can interpret the result, and redact sensitive operational details before sharing it outside the authorized team.
